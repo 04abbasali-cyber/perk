@@ -84,3 +84,75 @@ export async function notSeenLately(db: DbOrTx, shopId: string, now: Date = new 
 function mapDates(rows: { id: string; firstName: string | null; shortCode: string; stamps: number; lastSeen: Date | string }[]): PersonRow[] {
   return rows.map((r) => ({ ...r, lastSeen: r.lastSeen instanceof Date ? r.lastSeen : new Date(r.lastSeen) }));
 }
+
+export type DayPoint = { day: string; visits: number; joined: number };
+export type Pulse = {
+  /** One entry per UTC day, oldest first, ending today. */
+  days: DayPoint[];
+  /** Visits in the window before this one, for the trend arrow. */
+  visitsPrev: number;
+  joinedPrev: number;
+  redeemedPrev: number;
+  /** Rewards earned but not yet handed over. */
+  rewardsWaiting: number;
+  /** Members by stamps on their card right now: index = stamps (0..stampsRequired-1). */
+  progress: number[];
+  stampsRequired: number;
+};
+
+/** Day-by-day numbers for the overview chart, the previous window for trends, and where every card sits. */
+export async function getPulse(db: DbOrTx, shopId: string, now: Date = new Date(), windowDays = INSIGHT_WINDOW_DAYS): Promise<Pulse> {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const start = new Date(today - (windowDays - 1) * DAY);
+  const prevStart = new Date(start.getTime() - windowDays * DAY).toISOString();
+  const visit = sql`(${events.type} = 'stamp' or (${events.type} = 'adjust' and ${events.note} like ${UNDO_NOTE + "%"}))`;
+  const dayCol = sql<string>`to_char((${events.createdAt} at time zone 'UTC')::date, 'YYYY-MM-DD')`;
+
+  const [visitRows, joinRows, [prev], [prevJoin], [cardAgg], progressRows, [shop]] = await Promise.all([
+    db
+      .select({ day: dayCol, n: sql<number>`coalesce(sum(${events.delta}), 0)::int` })
+      .from(events)
+      .where(and(eq(events.shopId, shopId), visit, sql`${events.createdAt} >= ${start.toISOString()}::timestamptz`))
+      .groupBy(dayCol),
+    db
+      .select({ day: sql<string>`to_char((${cards.createdAt} at time zone 'UTC')::date, 'YYYY-MM-DD')`, n: sql<number>`count(*)::int` })
+      .from(cards)
+      .where(and(eq(cards.shopId, shopId), sql`${cards.createdAt} >= ${start.toISOString()}::timestamptz`))
+      .groupBy(sql`1`),
+    db
+      .select({
+        visits: sql<number>`coalesce(sum(case when ${visit} then ${events.delta} else 0 end), 0)::int`,
+        redeemed: sql<number>`count(*) filter (where ${events.type} = 'redeem')::int`,
+      })
+      .from(events)
+      .where(and(eq(events.shopId, shopId), sql`${events.createdAt} >= ${prevStart}::timestamptz`, sql`${events.createdAt} < ${start.toISOString()}::timestamptz`)),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(cards)
+      .where(and(eq(cards.shopId, shopId), sql`${cards.createdAt} >= ${prevStart}::timestamptz`, sql`${cards.createdAt} < ${start.toISOString()}::timestamptz`)),
+    db.select({ waiting: sql<number>`coalesce(sum(jsonb_array_length(${cards.pendingRewards})), 0)::int` }).from(cards).where(eq(cards.shopId, shopId)),
+    db.select({ stamps: cards.stamps, n: sql<number>`count(*)::int` }).from(cards).where(eq(cards.shopId, shopId)).groupBy(cards.stamps),
+    db.select({ stampsRequired: shops.stampsRequired }).from(shops).where(eq(shops.id, shopId)),
+  ]);
+
+  const visitsBy = new Map(visitRows.map((r) => [r.day, Number(r.n)]));
+  const joinedBy = new Map(joinRows.map((r) => [r.day, Number(r.n)]));
+  const days: DayPoint[] = [];
+  for (let i = 0; i < windowDays; i++) {
+    const day = new Date(start.getTime() + i * DAY).toISOString().slice(0, 10);
+    days.push({ day, visits: Math.max(0, visitsBy.get(day) ?? 0), joined: joinedBy.get(day) ?? 0 });
+  }
+  const stampsRequired = shop?.stampsRequired ?? 10;
+  const progress = Array.from({ length: stampsRequired }, () => 0);
+  for (const r of progressRows) progress[Math.min(Math.max(r.stamps, 0), stampsRequired - 1)] += Number(r.n);
+
+  return {
+    days,
+    visitsPrev: prev?.visits ?? 0,
+    joinedPrev: prevJoin?.n ?? 0,
+    redeemedPrev: prev?.redeemed ?? 0,
+    rewardsWaiting: cardAgg?.waiting ?? 0,
+    progress,
+    stampsRequired,
+  };
+}
