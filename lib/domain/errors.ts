@@ -15,6 +15,14 @@ export class CooldownActive extends DomainError {
     super("cooldown_active", "This card was stamped recently.");
   }
 }
+export class RecentlyStamped extends DomainError {
+  constructor(public readonly lastAt: Date) {
+    super("recently_stamped", "This card was stamped a few minutes ago.");
+  }
+}
+export class NothingToUndo extends DomainError {
+  constructor() { super("nothing_to_undo", "There's no recent stamp to undo."); }
+}
 export class NoRewardAvailable extends DomainError {
   constructor() { super("no_reward", "No reward available to redeem."); }
 }

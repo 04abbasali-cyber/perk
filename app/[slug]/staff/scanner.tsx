@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { leaveStaffMode, staffLookup, staffRedeem, staffStamp, type ActionResult } from "./actions";
+import { leaveStaffMode, staffLookup, staffRedeem, staffSearch, staffStamp, staffUndo, type ActionResult, type NameMatch } from "./actions";
 import type { CardView } from "@/lib/staff/card-view";
 import type { StampStyle } from "@/lib/db/schema";
 import { countRewards } from "@/lib/domain/tiers";
@@ -18,18 +18,40 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [scanning, setScanning] = useState(true);
+  /** Set when the server asks for a confirm tap: this card was stamped a few minutes ago. */
+  const [recentAt, setRecentAt] = useState<string | null>(null);
+  /** Card id whose last stamp can still be undone (cleared after UNDO_MS or any other action). */
+  const [undoable, setUndoable] = useState<string | null>(null);
 
-  const handle = useCallback((r: ActionResult, verb: "lookup" | "stamp" | "redeem") => {
-    if ("error" in r) { setError(r.error); return; }
+  const handle = useCallback((r: ActionResult, verb: "lookup" | "stamp" | "redeem" | "undo") => {
+    if ("error" in r) {
+      if (r.recentAt) { setRecentAt(r.recentAt); setError(null); return; }
+      setError(r.error);
+      if (verb === "undo") setUndoable(null);
+      return;
+    }
     setError(null);
+    setRecentAt(null);
     setCard(r);
+    setUndoable(verb === "stamp" && !r.duplicate ? r.id : null);
     if (verb === "stamp") {
       if (r.duplicate) setToast({ tone: "warn", text: "Already stamped a moment ago" });
       else if (r.rewardEarned) setToast({ tone: "ok", text: `Reward earned: ${r.rewardsEarned?.[0] ?? "reward"} 🎉` });
       else setToast({ tone: "ok", text: "Stamped!" });
     }
     if (verb === "redeem") setToast({ tone: "ok", text: r.redeemed ? `Redeemed: ${r.redeemed}` : "Reward redeemed" });
+    if (verb === "undo") setToast({ tone: "info", text: "Stamp taken back" });
   }, []);
+
+  const stamp = (confirmed: boolean) => start(async () => handle(await staffStamp(slug, card!.id, confirmed), "stamp"));
+  const undo = () => start(async () => handle(await staffUndo(slug, card!.id), "undo"));
+
+  // The server refuses undos after 2 minutes; hide the button a little before that.
+  useEffect(() => {
+    if (!undoable) return;
+    const t = setTimeout(() => setUndoable(null), UNDO_MS - 5_000);
+    return () => clearTimeout(t);
+  }, [undoable]);
 
   const lookup = useCallback((value: string) => {
     start(async () => handle(await staffLookup(slug, value), "lookup"));
@@ -44,7 +66,7 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
     return () => clearTimeout(t);
   }, [toast]);
 
-  const reset = () => { setCard(null); setCode(""); setError(null); setScanning(true); };
+  const reset = () => { setCard(null); setCode(""); setError(null); setRecentAt(null); setUndoable(null); setScanning(true); };
 
   const redeem = (reward: string) => {
     if (confirm(`Redeem "${reward}" for this customer?`)) start(async () => handle(await staffRedeem(slug, card!.id, reward), "redeem"));
@@ -62,7 +84,7 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
             <div>
               {card.firstName && <p className="text-2xl font-semibold tracking-[-0.01em]">{card.firstName}</p>}
               <p className={card.firstName ? "font-mono text-sm tracking-[0.2em] text-ink-muted" : "font-mono text-lg tracking-[0.2em]"}>{card.shortCode.slice(0, 4)}-{card.shortCode.slice(4)}</p>
-              <p className="text-sm text-ink-soft">{card.lastStampedAt ? `Last stamp ${new Date(card.lastStampedAt).toLocaleString()}` : "New card"}</p>
+              <p className="text-sm text-ink-soft">{card.lastStampedAt ? `Last stamp ${new Date(card.lastStampedAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })}` : "New card"}</p>
             </div>
             <p className="text-3xl font-semibold">{card.stamps}<span className="text-base text-ink-muted"> / {card.stampsRequired}</span></p>
           </div>
@@ -76,8 +98,21 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
             </p>
           )}
           {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+          {recentAt && (
+            <div role="alert" className="mt-4 rounded-xl border border-brick/30 bg-brick/5 p-3 text-sm">
+              <p className="font-medium text-ink">Stamped {minutesAgo(recentAt)}. Add another?</p>
+              <p className="mt-0.5 text-ink-soft">Fine if they bought a second drink.</p>
+              <div className="mt-3 flex gap-2">
+                <Button size="sm" loading={pending} onClick={() => stamp(true)}>Add another stamp</Button>
+                <Button size="sm" variant="ghost" onClick={() => setRecentAt(null)}>Cancel</Button>
+              </div>
+            </div>
+          )}
           <div className="mt-5 grid gap-3">
-            <Button size="lg" loading={pending} onClick={() => start(async () => handle(await staffStamp(slug, card.id), "stamp"))}>+1 stamp</Button>
+            <Button size="lg" loading={pending} disabled={!!recentAt} onClick={() => stamp(false)}>+1 stamp</Button>
+            {undoable === card.id && (
+              <Button variant="ghost" disabled={pending} onClick={undo}>Undo that stamp</Button>
+            )}
             {card.rewardsAvailable === 0 ? (
               <Button size="lg" variant="secondary" disabled>Redeem</Button>
             ) : (
@@ -101,6 +136,7 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
             </div>
             {error && <p className="text-sm text-danger">{error}</p>}
           </form>
+          <NameSearch slug={slug} onPick={(id) => { setScanning(false); lookup(id); }} />
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
             {!scanning && <button type="button" className="text-accent-strong underline" onClick={() => setScanning(true)}>Use camera</button>}
             <PhotoReader onDecode={onDecode} />
@@ -111,6 +147,56 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
       <form action={leaveStaffMode.bind(null, slug)} className="pt-6 text-center">
         <button type="submit" className="text-xs text-ink-muted underline">Leave staff mode on this device</button>
       </form>
+    </div>
+  );
+}
+
+const UNDO_MS = 2 * 60_000;
+
+function minutesAgo(iso: string): string {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  return m <= 0 ? "just now" : m === 1 ? "a minute ago" : `${m} minutes ago`;
+}
+
+/** For customers who forgot their phone: find them by first name. */
+function NameSearch({ slug, onPick }: { slug: string; onPick: (cardId: string) => void }) {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<NameMatch[] | null>(null);
+
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setResults(null); return; }
+    let live = true;
+    const t = setTimeout(async () => {
+      const r = await staffSearch(slug, term).catch(() => []);
+      if (live) setResults(r);
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, slug]);
+
+  return (
+    <div className="space-y-2">
+      <label htmlFor="name-search" className="block text-sm font-medium text-ink-soft">Forgot their phone? Search by first name</label>
+      <Input id="name-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Maya" autoComplete="off" autoCorrect="off" />
+      {results && (
+        results.length === 0 ? (
+          <p className="text-sm text-ink-muted">No one by that name. Try the card code.</p>
+        ) : (
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-paper">
+            {results.map((m) => (
+              <li key={m.id}>
+                <button type="button" onClick={() => onPick(m.id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-cream">
+                  <span className="font-medium">{m.firstName}</span>
+                  <span className="flex items-center gap-3 text-xs text-ink-muted">
+                    <span>{m.stamps} stamp{m.stamps === 1 ? "" : "s"}</span>
+                    <span className="font-mono">{m.shortCode.slice(0, 4)}-{m.shortCode.slice(4)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
     </div>
   );
 }

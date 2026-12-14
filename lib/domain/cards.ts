@@ -1,7 +1,7 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, ilike, lt, sql } from "drizzle-orm";
 import type { Db, DbOrTx, Tx } from "@/lib/db/client";
 import { cards, consents, events, shops, type Card, type Event, type EventSource, type NewCard, type NewEvent, type Shop } from "@/lib/db/schema";
-import { CardNotFound, CooldownActive, NoRewardAvailable, ShopNotFound } from "./errors";
+import { CardNotFound, CooldownActive, NoRewardAvailable, NothingToUndo, RecentlyStamped, ShopNotFound } from "./errors";
 import { applyStamp } from "./tiers";
 import { generateShortCode, looksLikeShortCode, normalizeShortCode } from "@/lib/security/short-code";
 import { randomToken } from "@/lib/security/random";
@@ -21,6 +21,12 @@ export type MutationResult = {
 
 /** Two barista scans of the same card within this window are treated as one. */
 export const DUPLICATE_SCAN_WINDOW_MS = 5_000;
+/** A second staff stamp within this window needs a confirm tap (two drinks is fine; a double scan isn't). */
+export const RECENT_STAMP_CONFIRM_MS = 10 * 60_000;
+/** Staff can take back a stamp for this long after adding it. */
+export const UNDO_WINDOW_MS = 2 * 60_000;
+/** Note on the ledger entry an undo writes; insights subtract these from visits. */
+export const UNDO_NOTE = "Undo stamp";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -157,13 +163,16 @@ export async function lookupCard(db: DbOrTx, shopId: string, idOrCode: string): 
   return rows[0] ?? null;
 }
 
-export async function stampCard(db: Db, shopId: string, cardId: string, who: Actor, now: Date = new Date()): Promise<MutationResult> {
+export async function stampCard(db: Db, shopId: string, cardId: string, who: Actor, now: Date = new Date(), opts: { confirmRecent?: boolean } = {}): Promise<MutationResult> {
   return db.transaction(async (tx) => {
     const { card, shop } = await lockCard(tx, shopId, cardId);
     const last = card.lastStampedAt?.getTime();
 
     if (who.source === "barista_scan" && last !== undefined && now.getTime() - last < DUPLICATE_SCAN_WINDOW_MS) {
       return { card, events: [], duplicate: true };
+    }
+    if (who.source === "barista_scan" && opts.confirmRecent === false && last !== undefined && now.getTime() - last < RECENT_STAMP_CONFIRM_MS) {
+      throw new RecentlyStamped(card.lastStampedAt!);
     }
     if (who.source === "customer_scan" && last !== undefined) {
       const retryAt = new Date(last + shop.customerScanCooldownMin * 60_000);
@@ -181,6 +190,57 @@ export async function stampCard(db: Db, shopId: string, cardId: string, who: Act
     const evs = await appendEvents(tx, pending);
     return { card: updated, events: evs, rewardEarned: step.earned !== null, rewardsEarned: step.earned ? [step.earned] : [] };
   });
+}
+
+/**
+ * Take back the card's most recent staff stamp, if it's the last thing that happened to the card and
+ * is under UNDO_WINDOW_MS old. A reward that stamp banked is un-banked too. Writes an "adjust" entry
+ * (the ledger is append-only) and rewinds last_stamped_at to the stamp before.
+ */
+export async function undoLastStamp(db: Db, shopId: string, cardId: string, who: Actor, now: Date = new Date()): Promise<MutationResult> {
+  return db.transaction(async (tx) => {
+    const { card, shop } = await lockCard(tx, shopId, cardId);
+    const recent = await tx.select().from(events).where(eq(events.cardId, cardId)).orderBy(desc(events.id)).limit(2);
+    const [latest, before] = recent;
+    const reward = latest?.type === "reward_earned" && before?.type === "stamp" && before.createdAt.getTime() === latest.createdAt.getTime() ? latest : null;
+    const stamp = reward ? before : latest?.type === "stamp" ? latest : null;
+    if (!stamp || stamp.source !== "barista_scan" || now.getTime() - stamp.createdAt.getTime() > UNDO_WINDOW_MS) throw new NothingToUndo();
+
+    let pendingRewards = card.pendingRewards;
+    let stamps = Math.max(0, card.stamps - 1);
+    if (reward?.note) {
+      const i = pendingRewards.lastIndexOf(reward.note);
+      if (i < 0) throw new NothingToUndo();
+      pendingRewards = [...pendingRewards.slice(0, i), ...pendingRewards.slice(i + 1)];
+      // A final reward reset the card to 0; put it back one short of full.
+      if (card.stamps === 0) stamps = shop.stampsRequired - 1;
+    }
+    const [prev] = await tx
+      .select({ at: events.createdAt })
+      .from(events)
+      .where(and(eq(events.cardId, cardId), eq(events.type, "stamp"), lt(events.id, stamp.id)))
+      .orderBy(desc(events.id))
+      .limit(1);
+    const [updated] = await tx
+      .update(cards)
+      .set({ stamps, pendingRewards, lastStampedAt: prev?.at ?? null, updatedAt: now })
+      .where(eq(cards.id, cardId))
+      .returning();
+    const evs = await appendEvents(tx, [{ shopId, cardId, type: "adjust", delta: -1, source: who.source, actor: who.actor ?? null, note: reward ? `${UNDO_NOTE} (reward taken back)` : UNDO_NOTE, createdAt: now }]);
+    return { card: updated, events: evs };
+  });
+}
+
+/** Staff search by first name: a few matches, first name + code only, most recent visitor first. */
+export async function searchCardsByName(db: DbOrTx, shopId: string, q: string, limit = 6): Promise<Card[]> {
+  const name = q.trim().replace(/[%_\\]/g, "");
+  if (name.length < 2) return [];
+  return db
+    .select()
+    .from(cards)
+    .where(and(eq(cards.shopId, shopId), ilike(cards.firstName, `${name}%`)))
+    .orderBy(sql`${cards.lastStampedAt} desc nulls last`)
+    .limit(limit);
 }
 
 /**

@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNotNull, lt, sql } from "drizzle-orm";
 import type { DbOrTx } from "@/lib/db/client";
 import { cards, events, shops } from "@/lib/db/schema";
+import { UNDO_NOTE } from "@/lib/domain/cards";
 
 const DAY = 86_400_000;
 /** Members not stamped for this long show up under "Haven't seen in a while". */
@@ -23,10 +24,12 @@ export type PersonRow = { id: string; firstName: string | null; shortCode: strin
 export async function getInsights(db: DbOrTx, shopId: string, now: Date = new Date()): Promise<Insights> {
   const since = new Date(now.getTime() - INSIGHT_WINDOW_DAYS * DAY).toISOString();
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+  // A visit is a staff or customer stamp; an undone stamp (an adjust entry noted UNDO_NOTE) takes one back.
+  const visit = sql`(${events.type} = 'stamp' or (${events.type} = 'adjust' and ${events.note} like ${UNDO_NOTE + "%"}))`;
   const [ev] = await db
     .select({
-      visits30d: sql<number>`coalesce(sum(case when ${events.type} = 'stamp' and ${events.createdAt} >= ${since}::timestamptz then ${events.delta} else 0 end), 0)::int`,
-      visitsToday: sql<number>`coalesce(sum(case when ${events.type} = 'stamp' and ${events.createdAt} >= ${today}::timestamptz then ${events.delta} else 0 end), 0)::int`,
+      visits30d: sql<number>`coalesce(sum(case when ${visit} and ${events.createdAt} >= ${since}::timestamptz then ${events.delta} else 0 end), 0)::int`,
+      visitsToday: sql<number>`coalesce(sum(case when ${visit} and ${events.createdAt} >= ${today}::timestamptz then ${events.delta} else 0 end), 0)::int`,
       freeDrinks30d: sql<number>`count(*) filter (where ${events.type} = 'redeem' and ${events.createdAt} >= ${since}::timestamptz)::int`,
     })
     .from(events)

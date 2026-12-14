@@ -18,7 +18,7 @@ export function DashNav() {
       {ITEMS.map((it) => {
         const active = it.href === "/dashboard" ? path === "/dashboard" : path.startsWith(it.href);
         return (
-          <Link key={it.href} href={it.href} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium lg:rounded-xl ${active ? "bg-ink text-cream" : "text-ink-soft hover:bg-black/5 hover:text-ink"}`}>
+          <Link key={it.href} href={it.href} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium lg:rounded-xl ${active ? "bg-accent text-accent-ink" : "text-ink-soft hover:bg-black/5 hover:text-ink"}`}>
             {it.label}
           </Link>
         );

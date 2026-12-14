@@ -3,8 +3,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db/client";
 import { getShopBySlug } from "@/lib/db/queries/shops";
-import { lookupCard, redeemReward, stampCard } from "@/lib/domain/cards";
-import { isDomainError } from "@/lib/domain/errors";
+import { lookupCard, redeemReward, searchCardsByName, stampCard, undoLastStamp } from "@/lib/domain/cards";
+import { RecentlyStamped, isDomainError } from "@/lib/domain/errors";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { scheduleWalletUpdate } from "@/lib/wallet";
 import { clientIp, grantStaffAccess, hasStaffAccess, revokeStaffAccess } from "@/lib/staff/auth";
@@ -12,7 +12,8 @@ import { toCardView, type CardView } from "@/lib/staff/card-view";
 import type { Shop } from "@/lib/db/schema";
 import { track } from "@/lib/analytics";
 
-export type ActionResult = CardView | { error: string };
+export type ActionResult = CardView | { error: string; recentAt?: string };
+export type NameMatch = { id: string; firstName: string; shortCode: string; stamps: number };
 export type PinState = { error?: string };
 
 async function requireStaffShop(slug: string): Promise<Shop> {
@@ -47,15 +48,37 @@ export async function staffLookup(slug: string, idOrCode: string): Promise<Actio
   return toCardView(shop, card);
 }
 
-export async function staffStamp(slug: string, cardId: string): Promise<ActionResult> {
+/** First-name search for customers who forgot their phone. Returns first name and code only. */
+export async function staffSearch(slug: string, q: string): Promise<NameMatch[]> {
+  const shop = await requireStaffShop(slug);
+  const rows = await searchCardsByName(db, shop.id, q);
+  return rows.map((c) => ({ id: c.id, firstName: c.firstName ?? "", shortCode: c.shortCode, stamps: c.stamps }));
+}
+
+/** `confirmed` is true once staff tapped "add another" after the recent-stamp warning. */
+export async function staffStamp(slug: string, cardId: string, confirmed = false): Promise<ActionResult> {
   const shop = await requireStaffShop(slug);
   try {
-    const r = await stampCard(db, shop.id, cardId, { source: "barista_scan", actor: "staff" });
+    const r = await stampCard(db, shop.id, cardId, { source: "barista_scan", actor: "staff" }, new Date(), { confirmRecent: confirmed });
     if (!r.duplicate) {
       scheduleWalletUpdate(shop, r.card);
       track("card_stamped", { reward_earned: r.rewardEarned, reward: r.rewardsEarned?.[0] ?? null }, { shopSlug: slug });
     }
     return toCardView(shop, r.card, { duplicate: r.duplicate, rewardEarned: r.rewardEarned, rewardsEarned: r.rewardsEarned });
+  } catch (e) {
+    if (e instanceof RecentlyStamped) return { error: e.message, recentAt: e.lastAt.toISOString() };
+    if (isDomainError(e)) return { error: e.message };
+    throw e;
+  }
+}
+
+export async function staffUndo(slug: string, cardId: string): Promise<ActionResult> {
+  const shop = await requireStaffShop(slug);
+  try {
+    const r = await undoLastStamp(db, shop.id, cardId, { source: "barista_scan", actor: "staff" });
+    scheduleWalletUpdate(shop, r.card);
+    track("stamp_undone", {}, { shopSlug: slug });
+    return toCardView(shop, r.card);
   } catch (e) {
     if (isDomainError(e)) return { error: e.message };
     throw e;

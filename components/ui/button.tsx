@@ -11,7 +11,7 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const base = "inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50 disabled:cursor-not-allowed";
 const variants: Record<Variant, string> = {
-  primary: "bg-ink text-cream hover:bg-black",
+  primary: "bg-accent text-accent-ink hover:bg-[#173b2c]",
   secondary: "bg-paper text-ink border border-line hover:bg-accent-soft/60",
   ghost: "text-ink-soft hover:text-ink hover:bg-black/5",
   danger: "bg-danger text-white hover:bg-red-800",
