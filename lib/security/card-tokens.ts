@@ -71,18 +71,19 @@ export function cardQrIsCurrent(card: Pick<QrCard, "id" | "lastStampedAt">, sig:
 
 export const OPEN_LINK_TTL_MS = 24 * 60 * 60_000;
 
-export function signOpenToken(cardId: string, now: Date = new Date()): string {
+/** Signed over the address it's sent to, so changing the card's email voids older links. */
+export function signOpenToken(cardId: string, email: string, now: Date = new Date()): string {
   const exp = now.getTime() + OPEN_LINK_TTL_MS;
   const nonce = randomBytes(12).toString("base64url");
-  return `${exp}.${nonce}.${sign("open", `${cardId}:${exp}:${nonce}`).toString("base64url")}`;
+  return `${exp}.${nonce}.${sign("open", `${cardId}:${email}:${exp}:${nonce}`).toString("base64url")}`;
 }
 
 /** The token's nonce (to mark it used) when it's genuine and unexpired for this card. */
-export function verifyOpenToken(cardId: string, token: string, now: Date = new Date()): { nonce: string } | null {
+export function verifyOpenToken(cardId: string, email: string, token: string, now: Date = new Date()): { nonce: string } | null {
   const [expRaw, nonce, sig, extra] = token.split(".");
   if (extra !== undefined || !expRaw || !nonce || !sig || !/^\d+$/.test(expRaw)) return null;
   const exp = Number(expRaw);
   if (exp < now.getTime()) return null;
   const given = fromB64(sig);
-  return given && same(given, sign("open", `${cardId}:${exp}:${nonce}`)) ? { nonce } : null;
+  return given && same(given, sign("open", `${cardId}:${email}:${exp}:${nonce}`)) ? { nonce } : null;
 }

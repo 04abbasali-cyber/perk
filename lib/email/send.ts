@@ -23,6 +23,6 @@ export async function sendMagicLinkEmail(to: string, url: string): Promise<void>
 }
 
 /** Email a customer the link to their web card. */
-export async function sendCardLinkEmail(to: string, shop: PublicShop, url: string): Promise<void> {
-  await deliver(to, buildCardLinkEmail({ shop, url }), "Card link email", url);
+export async function sendCardLinkEmail(to: string, shop: PublicShop, url: string, opts: { welcomeStamps?: number } = {}): Promise<void> {
+  await deliver(to, buildCardLinkEmail({ shop, url, welcomeStamps: opts.welcomeStamps }), "Card link email", url);
 }

@@ -40,8 +40,10 @@ ${REPLY_HTML}${WRAP_CLOSE}`;
 
 type CardShop = { name: string; brandColor: string; stampsRequired: number; rewardText: string };
 
-export function buildCardLinkEmail(p: { shop: CardShop; url: string }): EmailContent {
+export function buildCardLinkEmail(p: { shop: CardShop; url: string; welcomeStamps?: number }): EmailContent {
   const { shop, url } = p;
+  const gift = p.welcomeStamps && p.welcomeStamps > 0 ? p.welcomeStamps : 0;
+  if (gift) return buildConfirmEmail(shop, url, gift);
   const subject = `Your ${shop.name} stamp card`;
   const text = `Here's your ${shop.name} stamp card. Tap this link on the phone you want it on:\n\n${url}\n\nThe link works once, for 24 hours. You can ask for a new one from your card page.\n\nCollect ${shop.stampsRequired} stamps to earn: ${shop.rewardText}.\n\n${REPLY_TEXT}`;
   const html = `${WRAP_OPEN}
@@ -50,6 +52,21 @@ export function buildCardLinkEmail(p: { shop: CardShop; url: string }): EmailCon
 ${button(url, "Open my card", shop.brandColor)}
 <p style="color:#737373;font-size:13px">The link works once, for 24 hours. You can ask for a new one from your card page.</p>
 <p style="color:#525252;font-size:14px">Collect ${shop.stampsRequired} stamps to earn: ${escapeHtml(shop.rewardText)}.</p>
+<p style="color:#737373;font-size:12px">Sent by ${PRODUCT_NAME} on behalf of ${escapeHtml(shop.name)}.</p>
+${REPLY_HTML}${WRAP_CLOSE}`;
+  return { subject, text, html };
+}
+
+/** Confirm-your-email for a scan-to-Wallet card: tapping it adds the held welcome stamps. */
+function buildConfirmEmail(shop: CardShop, url: string, gift: number): EmailContent {
+  const stamps = `${gift} free ${gift === 1 ? "stamp" : "stamps"}`;
+  const subject = `Your ${stamps} at ${shop.name}`;
+  const text = `Tap this link on the phone with your ${shop.name} card to confirm your email and collect your ${stamps}:\n\n${url}\n\nThe link works once, for 24 hours.\n\n${REPLY_TEXT}`;
+  const html = `${WRAP_OPEN}
+<h1 style="font-size:20px;margin:0 0 12px">Collect your ${escapeHtml(stamps)}</h1>
+<p style="color:#525252">Tap the button on the phone with your ${escapeHtml(shop.name)} card. It confirms your email and adds the stamps to your card.</p>
+${button(url, `Collect ${stamps}`, shop.brandColor)}
+<p style="color:#737373;font-size:13px">The link works once, for 24 hours.</p>
 <p style="color:#737373;font-size:12px">Sent by ${PRODUCT_NAME} on behalf of ${escapeHtml(shop.name)}.</p>
 ${REPLY_HTML}${WRAP_CLOSE}`;
   return { subject, text, html };

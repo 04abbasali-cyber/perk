@@ -99,6 +99,93 @@ async function findByEmail(db: DbOrTx, shopId: string, email: string): Promise<C
 }
 
 /**
+ * Scan-to-Wallet: a card with no name or email. The shop's welcome stamps wait on the card until the
+ * owner confirms an email (confirmCardEmail), so a private tab can't farm free stamps.
+ */
+export async function createInstantCard(db: Db, shopId: string, termsWording: string, now: Date = new Date()): Promise<Card> {
+  return db.transaction(async (tx) => {
+    const [shop] = await tx.select().from(shops).where(eq(shops.id, shopId));
+    if (!shop) throw new ShopNotFound();
+    const card = await insertCardWithCode(tx, { shopId, pendingWelcomeStamps: Math.max(0, shop.welcomeStamps), createdAt: now, updatedAt: now });
+    await appendEvents(tx, [{ shopId, cardId: card.id, type: "card_created", delta: 0, source: "system", createdAt: now }]);
+    await tx.insert(consents).values({ shopId, cardId: card.id, kind: "terms", granted: true, wording: termsWording, createdAt: now });
+    return card;
+  });
+}
+
+export type FinishInput = { firstName: string; email: string; birthMonth?: number | null; birthDay?: number | null; marketingOptIn: boolean; marketingWording: string };
+export type FinishResult = { status: "saved"; card: Card } | { status: "email_taken"; other: Card };
+
+/** Details added after a scan-to-Wallet card. The email stays unconfirmed until its link is tapped. */
+export async function finishCard(db: Db, shopId: string, cardId: string, input: FinishInput, now: Date = new Date()): Promise<FinishResult> {
+  const email = normalizeEmail(input.email);
+  const other = await findByEmail(db, shopId, email);
+  if (other && other.id !== cardId) return { status: "email_taken", other };
+  try {
+    return await db.transaction(async (tx) => {
+      const { card } = await lockCard(tx, shopId, cardId);
+      const changedEmail = card.email !== email;
+      const [updated] = await tx
+        .update(cards)
+        .set({
+          firstName: input.firstName.trim(),
+          email,
+          birthMonth: input.birthMonth ?? card.birthMonth,
+          birthDay: input.birthDay ?? card.birthDay,
+          ...(changedEmail ? { emailConfirmedAt: null } : {}),
+          updatedAt: now,
+        })
+        .where(eq(cards.id, card.id))
+        .returning();
+      await tx.insert(consents).values({ shopId, cardId: card.id, kind: "marketing", granted: input.marketingOptIn, wording: input.marketingWording, createdAt: now });
+      return { status: "saved" as const, card: updated };
+    });
+  } catch (e) {
+    if (isUniqueViolation(e)) {
+      const winner = await findByEmail(db, shopId, email);
+      if (winner && winner.id !== cardId) return { status: "email_taken", other: winner };
+    }
+    throw e;
+  }
+}
+
+/** The owner tapped the emailed link: mark the email confirmed and hand over any held welcome stamps. */
+export async function confirmCardEmail(db: Db, shopId: string, cardId: string, now: Date = new Date()): Promise<MutationResult & { granted: number }> {
+  return db.transaction(async (tx) => {
+    const { card, shop } = await lockCard(tx, shopId, cardId);
+    if (!card.email) return { card, events: [], granted: 0 };
+    const granted = card.pendingWelcomeStamps;
+    let state = { stamps: card.stamps, pendingRewards: card.pendingRewards };
+    const earned: string[] = [];
+    for (let i = 0; i < granted; i++) {
+      const step = applyStamp(state, shop);
+      if (step.earned) earned.push(step.earned);
+      state = { stamps: step.stamps, pendingRewards: step.pendingRewards };
+    }
+    const [updated] = await tx
+      .update(cards)
+      .set({ emailConfirmedAt: card.emailConfirmedAt ?? now, pendingWelcomeStamps: 0, stamps: state.stamps, pendingRewards: state.pendingRewards, updatedAt: now })
+      .where(eq(cards.id, card.id))
+      .returning();
+    const pending: NewEvent[] = [];
+    if (granted > 0) pending.push({ shopId, cardId: card.id, type: "adjust", delta: granted, source: "system", note: "Welcome bonus", createdAt: now });
+    for (const label of earned) pending.push(rewardEvent(shopId, card.id, { source: "system" }, label, now));
+    const evs = await appendEvents(tx, pending);
+    return { card: updated, events: evs, granted, rewardEarned: earned.length > 0, rewardsEarned: earned };
+  });
+}
+
+/** Scan-to-Wallet cards nobody kept: no email, never stamped, not in a wallet, older than a week. */
+export async function pruneAbandonedCards(db: DbOrTx, shopId: string, now: Date = new Date()): Promise<void> {
+  const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
+  await db.execute(sql`
+    delete from cards c
+    where c.shop_id = ${shopId} and c.email is null and c.last_stamped_at is null and c.stamps = 0
+      and c.google_object_id is null and c.created_at < ${cutoff}
+      and not exists (select 1 from wallet_registrations w where w.card_id = c.id)`);
+}
+
+/**
  * Sign-up from the shop's QR page. New email: create the card with the shop's welcome stamps and log
  * both consents (terms is always granted here; the form refuses to submit without it). Known email:
  * change nothing and return the existing card so its owner can be emailed the link.

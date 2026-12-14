@@ -51,14 +51,25 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
       auxiliaryFields: card.pendingRewards.length > 0 ? [{ key: "ready", label: "READY TO REDEEM", value: summarizeRewards(card.pendingRewards) }] : [],
       backFields: [
         // Changes on every stamp, reward and redemption; changeMessage makes iOS show it on the lock screen.
-        { key: "latest", label: "Latest", value: statusLine(card.stamps, card.pendingRewards, rewardTiers(shop)), changeMessage: "%@" },
+        { key: "latest", label: "Latest", value: latestLine(shop, card), changeMessage: "%@" },
+        ...(card.pendingWelcomeStamps > 0
+          ? [{ key: "bonus", label: `${card.pendingWelcomeStamps} free stamps waiting`, value: `Add your email to collect them: ${appUrl}/${shop.slug}/card/${card.id}` }]
+          : []),
         { key: "shop", label: "Shop", value: shop.name },
         { key: "code", label: "Card code", value: card.shortCode },
         { key: "link", label: "Open my card", value: `${appUrl}/${shop.slug}/card/${card.id}` },
         { key: "how", label: "How it works", value: `${describeTiers(shop)}. Show this pass at the counter.` },
+        { key: "terms", label: "Terms", value: `By adding this card you agree to the terms (${appUrl}/terms) and privacy policy (${appUrl}/privacy).` },
       ],
     },
   };
+}
+
+/** The lock-screen line: progress, plus a nudge while welcome stamps wait on an email. */
+function latestLine(shop: Shop, card: Card): string {
+  const line = statusLine(card.stamps, card.pendingRewards, rewardTiers(shop));
+  const n = card.pendingWelcomeStamps;
+  return n > 0 ? `${line} Add your email for ${n} free ${n === 1 ? "stamp" : "stamps"}.` : line;
 }
 
 export function isAppleConfigured(): boolean {

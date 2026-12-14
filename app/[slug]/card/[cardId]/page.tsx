@@ -15,7 +15,8 @@ import { walletRegistrations } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { Badge } from "@/components/ui/badge";
 import { ShopHeader } from "../../shop-header";
-import { AutoAddToWallet, BackupForm, SendOpenLink } from "./client";
+import { AutoAddToWallet, BackupForm, FinishCardForm, SendOpenLink } from "./client";
+import { consentWording } from "@/lib/domain/consent";
 import { RewardTiersList, pendingRewardsLabel } from "@/components/reward-tiers";
 import { bonusStampPositions } from "@/lib/domain/tiers";
 import { PRODUCT_NAME } from "@/lib/site";
@@ -35,6 +36,7 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
   const pub = publicShop(shop);
   const platform = detectPlatform((await headers()).get("user-agent"));
   if (!(await holdsCard(shop.id, card.id))) return <LockedCard slug={slug} shop={pub} cardId={card.id} email={card.email} />;
+  const gift = card.pendingWelcomeStamps;
   const inAppleWallet = (await db.select({ id: walletRegistrations.cardId }).from(walletRegistrations).where(eq(walletRegistrations.cardId, card.id)).limit(1)).length > 0;
   const add = sp.add === "apple" ? `/api/cards/${card.id}/apple-pass` : sp.add === "google" ? `/api/cards/${card.id}/google-save` : null;
   const walletNotice = sp.wallet === "google-unavailable" ? "Google Wallet isn't available for this shop yet. Your web card works the same way." : sp.wallet === "google-error" ? "Couldn't open Google Wallet right now. Your web card still works." : null;
@@ -76,14 +78,30 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
         <WalletLinks platform={platform} cardId={card.id} inAppleWallet={inAppleWallet} />
       </section>
 
-      <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
-        <div className="flex items-center justify-between">
-          <p className="font-medium">Back up this card</p>
-          {card.email && <Badge tone="ok">Saved</Badge>}
-        </div>
-        <p className="mt-1 text-sm text-ink-soft">{card.email ? `We'll send the link to ${card.email} again if you need it.` : "Get a link by email so you can find your card if you lose this page."}</p>
-        <div className="mt-3"><BackupForm slug={slug} cardId={card.id} defaultEmail={card.email ?? ""} /></div>
-      </section>
+      {sp.welcome === "1" && <p className="mt-6 rounded-2xl bg-accent-soft/50 p-4 text-[15px] font-medium" role="status">Email confirmed. Your free stamps are on your card.</p>}
+
+      {!card.email ? (
+        <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
+          <p className="font-medium">{gift > 0 ? `Get your ${gift} free ${gift === 1 ? "stamp" : "stamps"}` : "Back up this card"}</p>
+          <p className="mb-4 mt-1 text-sm text-ink-soft">{gift > 0 ? "Add your name and email, then tap the link we send you. The stamps go straight onto this card." : "Add your email so you can get your card back if you lose your phone."}</p>
+          <FinishCardForm slug={slug} cardId={card.id} marketingLabel={consentWording("marketing", shop.name)} gift={gift} />
+        </section>
+      ) : gift > 0 && !card.emailConfirmedAt ? (
+        <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
+          <p className="font-medium">Your {gift} free {gift === 1 ? "stamp is" : "stamps are"} waiting</p>
+          <p className="mb-4 mt-1 text-sm text-ink-soft">Tap the link we emailed you, on this phone, to collect them.</p>
+          <SendOpenLink slug={slug} cardId={card.id} maskedEmail={maskEmail(card.email)} />
+        </section>
+      ) : (
+        <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
+          <div className="flex items-center justify-between">
+            <p className="font-medium">Back up this card</p>
+            <Badge tone="ok">Saved</Badge>
+          </div>
+          <p className="mt-1 text-sm text-ink-soft">{`We'll send the link to ${card.email} again if you need it.`}</p>
+          <div className="mt-3"><BackupForm slug={slug} cardId={card.id} defaultEmail={card.email} /></div>
+        </section>
+      )}
 
       <footer className="mt-auto pt-10 text-center text-xs text-ink-muted">
         <Link href={`/${slug}`} className="underline">{shop.name}</Link> · Powered by <Link href="/" className="underline">{PRODUCT_NAME}</Link> · <Link href="/privacy" className="underline">Privacy</Link>

@@ -131,6 +131,10 @@ export const cards = pgTable(
     birthDay: integer("birth_day"),
     appleAuthToken: text("apple_auth_token").notNull(),
     googleObjectId: text("google_object_id"),
+    /** Welcome stamps held back on a scan-to-Wallet card until its owner confirms an email. */
+    pendingWelcomeStamps: integer("pending_welcome_stamps").notNull().default(0),
+    /** When the owner tapped the emailed link, proving the address is theirs. */
+    emailConfirmedAt: timestamp("email_confirmed_at", { withTimezone: true }),
     lastStampedAt: timestamp("last_stamped_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

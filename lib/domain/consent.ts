@@ -13,3 +13,8 @@ export function consentWording(kind: ConsentKind, shopName: string): string {
       return `Send me offers and news from ${shopName} by email. I can unsubscribe at any time.`;
   }
 }
+
+/** Stored as the "terms" consent for a card added straight from the poster (no form). */
+export function instantTermsWording(shopName: string): string {
+  return `By adding the ${shopName} stamp card you agree to its terms and privacy policy.`;
+}

@@ -50,6 +50,13 @@
       "when": 1797274205471,
       "tag": "0006_design_images",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797284348515,
+      "tag": "0007_instant_cards",
+      "breakpoints": true
     }
   ]
 }

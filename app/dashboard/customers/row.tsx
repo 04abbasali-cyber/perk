@@ -22,7 +22,7 @@ export function CustomerRow({ card, shop }: { card: RowCard; shop: RowShop }) {
     <>
       <tr className="cursor-pointer hover:bg-cream/60" onClick={() => setOpen((o) => !o)}>
         <td className="px-3 py-3 sm:px-4">
-          <span className="block font-medium">{card.firstName ?? <span className="font-normal text-ink-muted">No name</span>}</span>
+          <span className="block font-medium">{card.firstName ?? <span className="font-normal text-ink-muted">Guest</span>}</span>
           <span className="block font-mono text-xs text-ink-muted">{card.shortCode}</span>
           <span className="block truncate text-xs font-normal text-ink-muted sm:hidden">{card.email ?? "No email"}</span>
         </td>

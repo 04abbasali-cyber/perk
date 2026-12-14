@@ -18,6 +18,8 @@ export default async function PrintPage({ searchParams }: PageProps<"/dashboard/
   const appUrl = getEnv().NEXT_PUBLIC_APP_URL;
   const sheet: Sheet | null = sp.sheet === "landing" || sp.sheet === "scan" || sp.sheet === "staff" ? sp.sheet : null;
   const landingUrl = `${appUrl}/${shop.slug}`;
+  /** Poster QR / NFC: straight to the wallet on a phone, the shop page anywhere else. */
+  const addUrl = `${appUrl}/${shop.slug}/add`;
   const scanUrl = buildScanUrl(appUrl, shop);
   const staffUrl = `${appUrl}/${shop.slug}/staff`;
   const tiers = rewardTiers(shop);
@@ -30,7 +32,7 @@ export default async function PrintPage({ searchParams }: PageProps<"/dashboard/
           <PrintButton />
         </div>
         {sheet === "landing" && (
-          <Poster color={shop.brandColor} title={`Get a free ${shop.rewardText.toLowerCase().replace(/^free\s+/, "")}`} subtitle={tiers.length > 1 ? `${tiers.map((t) => `${t.stamps} stamps = ${t.reward}`).join(" · ")} at ${shop.name}` : `Collect ${shop.stampsRequired} stamps at ${shop.name}`} qr={landingUrl} footer="Scan to add your stamp card to Apple Wallet or Google Wallet. No app, no sign-up." url={landingUrl} logoUrl={shop.logoUrl} name={shop.name} walletBadges />
+          <Poster color={shop.brandColor} title={`Get a free ${shop.rewardText.toLowerCase().replace(/^free\s+/, "")}`} subtitle={tiers.length > 1 ? `${tiers.map((t) => `${t.stamps} stamps = ${t.reward}`).join(" · ")} at ${shop.name}` : `Collect ${shop.stampsRequired} stamps at ${shop.name}`} qr={addUrl} footer="Scan, tap Add, done. Your stamp card lives in Apple Wallet or Google Wallet. By adding it you agree to the card terms." url={landingUrl} logoUrl={shop.logoUrl} name={shop.name} walletBadges />
         )}
         {sheet === "scan" && (
           <Poster color={shop.brandColor} title="Scan to stamp" subtitle={`One stamp per visit · ${tiers.map((t) => `${t.stamps} stamps = ${t.reward}`).join(" · ")}`} qr={scanUrl} footer="Bought a coffee? Scan this with your phone camera to add a stamp to your card." url={landingUrl} logoUrl={shop.logoUrl} name={shop.name} />
