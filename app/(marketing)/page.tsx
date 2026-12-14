@@ -254,12 +254,33 @@ export default function MarketingPage() {
             </li>
           </ol>
 
-          <ul className="pl-trust">
-            <li><b>Two notifications, ever.</b> &ldquo;Stamp added&rdquo; and &ldquo;reward ready&rdquo;. No ads in anyone&rsquo;s lock screen.</li>
-            <li><b>Your list is yours.</b> Every customer belongs to your café. Export it any time.</li>
-            <li><b>Consent, on record.</b> Offers are opt-in, and we keep the exact wording and time each customer agreed.</li>
-            <li><b>Stored in Canada.</b> Customer data lives in a Canadian data centre.</li>
-          </ul>
+        </section>
+
+        {/* ── Notifications: the only two things their phone will ever hear. ── */}
+        <section className="pl-section pl-notify-section" id="notifications" aria-labelledby="notify-title">
+          <div className="pl-notify">
+            <div className="pl-notify-copy">
+              <h2 id="notify-title" className="pl-h2">Two taps on the shoulder. <em>That&rsquo;s it.</em></h2>
+              <p className="pl-sub">The card updates itself. Their phone buzzes when a stamp lands and when the free drink is ready. Nothing else, ever: no promos, no &ldquo;we miss you&rdquo;, no ads on anyone&rsquo;s lock screen.</p>
+              <ul className="pl-notify-facts">
+                <li><b>Stamp added</b><span>Within seconds of the tap at the till.</span></li>
+                <li><b>Reward ready</b><span>On the tenth stamp, so they come back for it.</span></li>
+              </ul>
+            </div>
+
+            <div className="pl-lock" data-lock aria-hidden>
+              <div className="pl-lock-screen">
+                <p className="pl-lock-date">Tuesday 14 October</p>
+                <p className="pl-lock-time">8:14</p>
+                <div className="pl-lock-stack">
+                  <Notif data="reward" title="Maple &amp; Bean" body="Your free drink is ready. Show this card at the counter." time="now" accent />
+                  <Notif data="stamp" title="Maple &amp; Bean" body="Stamp added. 9 of 10, one more for a free drink." time="2 days ago" />
+                  <Notif data="spam" title="Some other app" body="20% off muffins today only!! 🧁" time="" spam />
+                  <Notif data="spam" title="Some other app" body="We miss you! Come back for 2x points." time="" spam />
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* ── Pricing: a punched ticket ── */}
@@ -300,6 +321,7 @@ export default function MarketingPage() {
             <Faq q="Does it work on Android?" a="Yes. iPhones get an Apple Wallet card, Android phones get a Google Wallet card. Same stamps, same rewards." />
             <Faq q="What happens after the 60 days?" a="If you're happy, it's CA$39 a month. If not, we switch it off and send you your customer list. No contract either way." />
             <Faq q="Will my customers get spammed?" a="No. Their phone only ever hears from us twice: when a stamp is added and when a reward is ready. Offers by email only go to people who ticked the box." />
+            <Faq q="Where is customer data stored?" a="In a Canadian data centre. Every customer belongs to your café, and you can export the list any time." />
             <Faq q="What if someone loses their phone?" a="Their card is tied to their email, so we can send it again. You can also fix anyone's stamps from your dashboard." />
           </div>
         </section>
@@ -350,6 +372,20 @@ function Person({ name, meta, hot = false }: { name: string; meta: string; hot?:
       <span className="pl-person-name">{name}</span>
       <span className="pl-person-meta">{hot ? <CupGlyph /> : null}{meta}</span>
     </li>
+  );
+}
+
+function Notif({ data, title, body, time, accent = false, spam = false }: { data: string; title: string; body: string; time: string; accent?: boolean; spam?: boolean }) {
+  return (
+    <div className={`pl-n${accent ? " pl-n--accent" : ""}${spam ? " pl-n--spam" : ""}`} data-notif-item={data}>
+      <span className="pl-n-icon">{spam ? "?" : "M&B"}</span>
+      <span className="pl-n-text">
+        <b>{title}</b>
+        {body}
+      </span>
+      {time ? <span className="pl-n-time">{time}</span> : null}
+      {spam ? <span className="pl-n-slash" aria-hidden /> : null}
+    </div>
   );
 }
 
