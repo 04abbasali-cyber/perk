@@ -30,7 +30,7 @@ function iconMarkup(style: StampStyle, cx: number, cy: number, r: number): strin
 }
 
 /**
- * Apple storeCard strip (375×123 pt at 1x), drawn to match the Perk card mockup:
+ * Apple storeCard strip (375×123 pt at 1x), drawn to match the card mockup:
  * a white rounded panel holding the stamp grid — filled stamps are solid brand-colour
  * circles with a white icon; empty stamps are white circles outlined in Ink Muted.
  */

@@ -2,7 +2,7 @@ import { getEnv } from "@/lib/env";
 
 export const metadata = { title: "Check your email" };
 
-/** "Perk <hello@x.com>" → "hello@x.com" */
+/** "Punchline <hello@x.com>" → "hello@x.com" */
 function senderAddress(from: string): string {
   return from.match(/<([^>]+)>/)?.[1] ?? from;
 }

@@ -15,6 +15,7 @@ import { issueApple, issueGoogle } from "../../actions";
 import { BackupForm, ClaimCookie } from "./client";
 import { RewardTiersList, pendingRewardsLabel } from "@/components/reward-tiers";
 import { bonusStampPositions } from "@/lib/domain/tiers";
+import { PRODUCT_NAME } from "@/lib/site";
 
 export async function generateMetadata({ params }: PageProps<"/[slug]/card/[cardId]">) {
   const { slug, cardId } = await params;
@@ -80,7 +81,7 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
       </section>
 
       <footer className="mt-auto pt-10 text-center text-xs text-ink-muted">
-        <Link href={`/${slug}`} className="underline">{shop.name}</Link> · Powered by <Link href="/" className="underline">Perk</Link> · <Link href="/privacy" className="underline">Privacy</Link>
+        <Link href={`/${slug}`} className="underline">{shop.name}</Link> · Powered by <Link href="/" className="underline">{PRODUCT_NAME}</Link> · <Link href="/privacy" className="underline">Privacy</Link>
       </footer>
     </main>
   );

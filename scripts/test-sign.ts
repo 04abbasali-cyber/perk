@@ -14,7 +14,7 @@ async function main() {
   const [card] = await db.select().from(cards).where(eq(cards.shopId, shop.id)).limit(1);
   if (!card) throw new Error("no card");
   const buf = await buildApplePass(shop, card);
-  const out = "/Users/prasanthsasikumar/Desktop/Perk Pass Signing/demo-cafe.pkpass";
+  const out = process.argv[2] ?? "demo-cafe.pkpass";
   writeFileSync(out, buf);
   console.log("wrote", out, buf.length, "bytes; magic:", buf.subarray(0, 2).toString());
   process.exit(0);

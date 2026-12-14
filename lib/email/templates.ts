@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { FEEDBACK_EMAIL } from "@/lib/feedback";
+import { PRODUCT_NAME } from "@/lib/site";
 
 export type EmailContent = { subject: string; text: string; html: string };
 
@@ -7,16 +8,16 @@ export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-// Brand frame (docs/brand/BRAND_IDENTITY.md §7.4): 480px white card on Surface Muted, hairline border, ink ramp.
-const WRAP_OPEN = `<div style="background:#f9f9fb;padding:24px 12px"><div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e5e5e5;border-radius:12px;padding:24px;color:#121212">`;
+// Brand frame: 480px white card on Punchline paper, hairline border, green ink.
+const WRAP_OPEN = `<div style="background:#f7f2e9;padding:24px 12px"><div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e3dacb;border-radius:14px;padding:24px;color:#18291f">`;
 const WRAP_CLOSE = `</div></div>`;
 
 function button(url: string, label: string, color: string): string {
   return `<p><a href="${escapeHtml(url)}" style="display:inline-block;background:${escapeHtml(color)};color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px;font-weight:600">${label}</a></p>`;
 }
 
-const REPLY_TEXT = `Something not working, or an idea for Perk? Reply to this email and it reaches a person at ${FEEDBACK_EMAIL}.`;
-const REPLY_HTML = `<p style="color:#737373;font-size:12px">Something not working, or an idea for Perk? Reply to this email and it reaches a person.</p>`;
+const REPLY_TEXT = `Something not working, or an idea for ${PRODUCT_NAME}? Reply to this email and it reaches a person at ${FEEDBACK_EMAIL}.`;
+const REPLY_HTML = `<p style="color:#737373;font-size:12px">Something not working, or an idea for ${PRODUCT_NAME}? Reply to this email and it reaches a person.</p>`;
 
 /** A short random tag so every sign-in email gets its own subject; Gmail otherwise threads them under the oldest one. */
 function subjectTag(): string {
@@ -24,13 +25,13 @@ function subjectTag(): string {
 }
 
 export function buildMagicLinkEmail(p: { url: string; host: string; replyTo: string }): EmailContent {
-  const subject = `Your Perk sign-in link · ${subjectTag()}`;
+  const subject = `Your ${PRODUCT_NAME} sign-in link · ${subjectTag()}`;
   const spamText = `Can't find our emails? Check your spam or Promotions folder and mark this one "not spam".`;
-  const text = `Sign in to Perk on ${p.host}:\n\n${p.url}\n\nThe link works once and expires in 24 hours. If you didn't request it you can ignore this email.\n\n${spamText}\n${REPLY_TEXT}`;
+  const text = `Sign in to ${PRODUCT_NAME} on ${p.host}:\n\n${p.url}\n\nThe link works once and expires in 24 hours. If you didn't request it you can ignore this email.\n\n${spamText}\n${REPLY_TEXT}`;
   const html = `${WRAP_OPEN}
-<h1 style="font-size:20px;margin:0 0 12px">Sign in to Perk</h1>
+<h1 style="font-family:Georgia,serif;font-weight:500;color:#1f4d3a;font-size:22px;margin:0 0 12px">Sign in to ${PRODUCT_NAME}</h1>
 <p style="color:#525252">Tap the button to sign in on ${escapeHtml(p.host)}. The link works once and expires in 24 hours.</p>
-${button(p.url, "Sign in", "#121212")}
+${button(p.url, "Sign in", "#1f4d3a")}
 <p style="color:#525252;font-size:14px">If you didn't request this you can ignore it.</p>
 <p style="color:#737373;font-size:12px">${escapeHtml(spamText)}</p>
 ${REPLY_HTML}${WRAP_CLOSE}`;
@@ -48,7 +49,7 @@ export function buildCardLinkEmail(p: { shop: CardShop; url: string }): EmailCon
 <p style="color:#525252">Open it anytime from this link. Bookmark it or add it to your home screen.</p>
 ${button(url, "Open my card", shop.brandColor)}
 <p style="color:#525252;font-size:14px">Collect ${shop.stampsRequired} stamps to earn: ${escapeHtml(shop.rewardText)}.</p>
-<p style="color:#737373;font-size:12px">Sent by Perk on behalf of ${escapeHtml(shop.name)}.</p>
+<p style="color:#737373;font-size:12px">Sent by ${PRODUCT_NAME} on behalf of ${escapeHtml(shop.name)}.</p>
 ${REPLY_HTML}${WRAP_CLOSE}`;
   return { subject, text, html };
 }

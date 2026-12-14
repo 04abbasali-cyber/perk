@@ -8,6 +8,7 @@ import { setGoogleClassId } from "@/lib/db/queries/shops";
 import { setGoogleObjectId } from "@/lib/db/queries/cards";
 import type { PassArtifact, WalletProvider } from "./types";
 import { describeTiers, summarizeRewards } from "@/lib/domain/tiers";
+import { PRODUCT_NAME } from "@/lib/site";
 
 const API = "https://walletobjects.googleapis.com/walletobjects/v1";
 const SCOPE = "https://www.googleapis.com/auth/wallet_object.issuer";
@@ -27,12 +28,12 @@ export function googleObjectId(card: Pick<Card, "id">, issuerId: string): string
 export function buildLoyaltyClass(shop: Shop, issuerId: string, appUrl: string) {
   return {
     id: googleClassId(shop, issuerId),
-    issuerName: "Perk",
+    issuerName: PRODUCT_NAME,
     programName: shop.name,
     programLogo: { sourceUri: { uri: shop.logoUrl ?? `${appUrl}/pass/logo@3x.png` }, contentDescription: { defaultValue: { language: "en", value: `${shop.name} logo` } } },
     hexBackgroundColor: shop.brandColor,
     reviewStatus: "UNDER_REVIEW",
-    countryCode: "US",
+    countryCode: "CA",
     multipleDevicesAndHoldersAllowedStatus: "ONE_USER_ALL_DEVICES",
   };
 }

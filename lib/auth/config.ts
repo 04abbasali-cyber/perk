@@ -19,7 +19,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Resend({
       apiKey: env.AUTH_RESEND_KEY ?? "missing",
       from: env.AUTH_EMAIL_FROM,
-      // Perk-branded email with a unique subject; logs the link instead when Resend isn't configured.
+      // Punchline-branded email with a unique subject; logs the link instead when Resend isn't configured.
       async sendVerificationRequest({ identifier, url }) {
         await sendMagicLinkEmail(identifier, url);
       },

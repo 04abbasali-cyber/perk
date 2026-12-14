@@ -16,7 +16,7 @@ export async function generateViewport({ params }: LayoutProps<"/[slug]">) {
   return { themeColor: shop?.brandColor ?? "#f9f9fb", width: "device-width", initialScale: 1 };
 }
 
-/** Customer-facing shop pages: Perk's type system on Surface Muted, with the shop's colour as a CSS variable. */
+/** Customer-facing shop pages: Punchline's type system on paper, with the shop's colour as a CSS variable. */
 export default async function ShopLayout({ children, params }: LayoutProps<"/[slug]">) {
   const { slug } = await params;
   const shop = await getShopBySlug(db, slug);

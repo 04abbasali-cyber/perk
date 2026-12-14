@@ -18,7 +18,7 @@ type LogoSet = { "logo.png": Buffer; "logo@2x.png": Buffer; "logo@3x.png": Buffe
 const logoCache = new Map<string, { at: number; set: LogoSet }>();
 const LOGO_TTL_MS = 10 * 60_000;
 
-/** Shop logo rendered to Apple's logo sizes (left-aligned, transparent). Falls back to the Perk mark. */
+/** Shop logo rendered to Apple's logo sizes (left-aligned, transparent). Falls back to the Punchline mark. */
 export async function shopLogoSet(logoUrl: string | null): Promise<LogoSet> {
   if (!logoUrl) return { "logo.png": defaultAsset("logo.png"), "logo@2x.png": defaultAsset("logo@2x.png"), "logo@3x.png": defaultAsset("logo@3x.png") };
   const hit = logoCache.get(logoUrl);

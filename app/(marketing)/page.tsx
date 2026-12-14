@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Fraunces, Instrument_Sans } from "next/font/google";
 import { PunchlineMark } from "@/components/punchline-mark";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { WalletCard, FakeQr, CupGlyph } from "./wallet-card";
@@ -7,8 +6,6 @@ import { LandingMotion } from "./landing-motion";
 import { CardStyles } from "./card-styles";
 import "./marketing.css";
 
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", axes: ["opsz", "SOFT"], style: ["normal", "italic"] });
-const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument" });
 
 export const metadata = {
   title: { absolute: "Punchline: digital stamp cards for independent cafés" },
@@ -19,7 +16,7 @@ const PILOT_HREF = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Punchl
 
 export default function MarketingPage() {
   return (
-    <div className={`pl ${fraunces.variable} ${instrument.variable}`} data-landing>
+    <div className="pl" data-landing>
       <a href="#main" className="pl-skip">Skip to content</a>
 
       <header className="pl-nav-wrap">

@@ -1,25 +1,26 @@
 @import "tailwindcss";
 
-/* Perk brand system — see docs/brand/BRAND_IDENTITY.md (this file is the live source of truth).
- * White paper · monochrome ink · Stamp Rust #C95A2B accent, held back for system UI only.
- * Space Grotesk headings · Rethink Sans body · JetBrains Mono for codes and counters. */
+/* Punchline brand system (this file is the live source of truth for app UI).
+ * Paper #F7F2E9 canvas · Bottle green #1F4D3A primary · Brick #B5452C for highlights and alerts only.
+ * Fraunces headings · Instrument Sans body · JetBrains Mono for codes and counters.
+ * Customer-facing card pages still wear each café's own --brand colour. */
 :root {
   color-scheme: light;
-  --cream: #ffffff;
+  --cream: #f7f2e9;
   --paper: #ffffff;
-  --surface-muted: #f9f9fb;
-  --ink: #121212;
-  --ink-soft: #525252;
-  --ink-muted: #737373;
-  --line: #e5e5e5;
-  /* Stamp Rust is 4.22:1 on white — fills, marks and large type only. */
-  --accent: #c95a2b;
-  /* AA-safe rust (4.99:1 on white) for accent text at body size and below. */
-  --accent-strong: #b85024;
-  --accent-ink: #ffffff;
-  --accent-soft: #faf0ea;
-  --ok: #15803d;
-  --danger: #b91c1c;
+  --surface-muted: #f7f2e9;
+  --ink: #18291f;
+  --ink-soft: #4a5a51;
+  --ink-muted: #66726a;
+  --line: #e3dacb;
+  /* Bottle green: 9.4:1 on paper, safe for text at any size. */
+  --accent: #1f4d3a;
+  --accent-strong: #1f4d3a;
+  --accent-ink: #f7f2e9;
+  --accent-soft: #e4ece6;
+  --brick: #b5452c;
+  --ok: #1f7a4a;
+  --danger: #b5452c;
 }
 
 @theme inline {
@@ -34,10 +35,11 @@
   --color-accent-strong: var(--accent-strong);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
+  --color-brick: var(--brick);
   --color-ok: var(--ok);
   --color-danger: var(--danger);
-  --font-sans: var(--font-rethink-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-space-grotesk), var(--font-rethink-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-fraunces), Georgia, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
   --radius-card: 1rem;
 }
@@ -48,7 +50,10 @@ body { background: var(--cream); color: var(--ink); font-family: var(--font-sans
 /* Stamp counts ("7 / 10") update live — tabular figures stop the row reflowing. */
 body { font-variant-numeric: tabular-nums; }
 
-h1, h2, h3 { font-family: var(--font-heading); }
+/* In the base layer so Tailwind utilities (text-white on a brand header, font-semibold…) still win. */
+@layer base {
+  h1, h2, h3 { font-family: var(--font-heading); letter-spacing: -0.015em; }
+}
 
 @media print {
   html, body { background: #fff; }

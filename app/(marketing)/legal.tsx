@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PerkMark } from "@/components/perk-mark";
+import { BrandLogo } from "@/components/brand-logo";
 import { SiteFooter } from "@/components/site-footer";
 
 export const LEGAL_UPDATED = "13 December 2026";
@@ -11,8 +11,7 @@ export function LegalPage({ title, intro, children }: { title: string; intro: st
     <div className="flex flex-1 flex-col">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-5 py-5">
         <Link href="/" className="flex items-center gap-2">
-          <PerkMark className="h-6 w-6 text-accent" />
-          <span className="text-lg font-semibold tracking-tight">Perk</span>
+          <BrandLogo size="sm" />
         </Link>
         <nav className="flex gap-4 text-sm text-ink-soft">
           <Link href="/privacy" className="hover:text-ink">Privacy</Link>

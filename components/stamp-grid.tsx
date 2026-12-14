@@ -13,7 +13,7 @@ export type StampGridProps = {
   milestones?: number[];
   /** Empty cells: faint solid ring (default) or the dashed ring used on the shop landing page.
    *  Both read as "slot still open"; the dashed ring uses Ink Muted, not Hairline, so ten empty
-   *  slots stay legible on a phone (docs/brand/BRAND_IDENTITY.md §9.2). */
+   *  slots stay legible on a phone. */
   emptyStyle?: "solid" | "dashed";
 };
 

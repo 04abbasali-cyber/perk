@@ -1,30 +1,18 @@
 <div align="center">
 
-# ☕ Perk
+# Punchline
 
-**Digital loyalty stamp cards for coffee shops — delivered to Apple Wallet and Google Wallet.**
-
-[**Live app →** perk.junadesign.co.nz](https://perk.junadesign.co.nz) · [Watch the 50-second teaser](https://youtube.com/shorts/dtcs-cNDu7k)
-
-[![Perk teaser video](docs/media/teaser-thumb.png)](https://youtube.com/shorts/dtcs-cNDu7k)
+**Digital stamp cards for independent Canadian cafés, delivered to Apple Wallet and Google Wallet.**
 
 </div>
 
 ---
 
-A shop signs up with a magic link, configures its card (logo, colour, stamps, reward, stamping mode), and gets a URL like `perk.junadesign.co.nz/your-shop`. Customers open that link, tap once, and the card is in their wallet — no app, no account. Baristas scan the pass to stamp and redeem; passes update live on the customer's phone via APNs and the Google Wallet API. Owners get a dashboard with counters, a customer list with manual adjustments, an activity ledger, and printable counter posters.
+A café puts a QR stand on the counter. Customers scan it, enter a first name and email, and save the café's stamp card to their phone's wallet. No app. Staff scan the card to add a stamp; the pass updates on the customer's phone within seconds. Ten stamps earn a free drink, and new cards start with two. The owner gets a dashboard of who's coming back.
 
-Built for a real café in New Zealand — and free for any shop to use. If there's enough interest it stays free and keeps growing.
+Punchline is done-for-you: we set up each café, print the counter stand and train the staff. Free 60-day pilot, then CA$39/month.
 
-## Screenshots
-
-| Customer landing | Web card | Staff scanner |
-|:---:|:---:|:---:|
-| ![Shop landing](docs/media/shop-landing.png) | ![Web card](docs/media/web-card.png) | ![Staff scanner](docs/media/staff-scanner.png) |
-
-| Marketing site | Owner dashboard | Printable poster |
-|:---:|:---:|:---:|
-| ![Home](docs/media/home.png) | ![Dashboard](docs/media/dashboard.png) | ![Poster](docs/media/print-poster.png) |
+Built on [Perk](https://github.com/prasanthsasikumar/perk) by Prasanth Sasikumar (open source, used with permission).
 
 ## How it works
 
@@ -39,7 +27,7 @@ Built for a real café in New Zealand — and free for any shop to use. If there
 
 Next.js 16 (App Router) · React 19 · Tailwind 4 · Drizzle ORM + Postgres (Supabase in prod, `@electric-sql/pglite` in tests) · Auth.js v5 magic links via Resend · `passkit-generator` + APNs for Apple Wallet · Google Wallet Objects API · Supabase Storage for logos · Vitest · Playwright.
 
-- Brand system: [`docs/brand/BRAND_IDENTITY.md`](docs/brand/BRAND_IDENTITY.md) — palette, type scale, the mark, and the rules that keep Perk out of a shop's own branding. Tokens live in `app/globals.css`.
+- Brand: bottle green `#1F4D3A`, paper `#F7F2E9`, brick `#B5452C`; Fraunces + Instrument Sans. Tokens live in `app/globals.css` (app) and `app/(marketing)/marketing.css` (landing page). The café's own colours go on its card; ours stay around it.
 - Design spec: [`docs/superpowers/specs/2026-08-31-perk-v1-design.md`](docs/superpowers/specs/2026-08-31-perk-v1-design.md)
 - Implementation plan: [`docs/superpowers/plans/2026-08-31-perk-v1.md`](docs/superpowers/plans/2026-08-31-perk-v1.md)
 - Manual test checklist: [`docs/manual-testing.md`](docs/manual-testing.md)
@@ -53,7 +41,7 @@ npm run db:migrate              # applies drizzle/ migrations
 npm run dev                     # http://localhost:3000
 ```
 
-- **Database:** any Postgres works locally (`brew install postgresql@17 && brew services start postgresql@17 && createdb perk`). For Supabase use the *Transaction pooler* URL (port 6543); the client already sets `prepare: false`.
+- **Database:** any Postgres works locally (`brew install postgresql@17 && brew services start postgresql@17 && createdb punchline`). For Supabase use the *Transaction pooler* URL (port 6543); the client already sets `prepare: false`.
 - **Email:** leave `AUTH_RESEND_KEY` empty and magic links / card-backup links are printed to the dev server console.
 - **Wallets:** keep `WALLET_DRY_RUN=1` locally. Apple routes return the unsigned `pass.json`, Google/APNs calls are logged instead of sent. The web card works fully.
 - **Logos:** need `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` and a public bucket named `logos`.
@@ -69,7 +57,7 @@ npm run e2e:seed && npm run e2e  # Playwright smoke test against the dev server
 ## Wallet setup
 
 ### Apple Wallet
-1. In the Apple Developer portal create a **Pass Type ID** (e.g. `pass.app.perk.card`) and a certificate for it. Export the cert + private key as PEM; download Apple's **WWDR G4** intermediate.
+1. In the Apple Developer portal create a **Pass Type ID** (e.g. `pass.cafe.punchline.card`) and a certificate for it. Export the cert + private key as PEM; download Apple's **WWDR G4** intermediate.
 2. Create an **APNs Auth Key** (`.p8`) — used to tell devices a pass changed.
 3. Base64-encode each PEM into `APPLE_PASS_CERT_PEM`, `APPLE_PASS_KEY_PEM`, `APPLE_WWDR_PEM`, `APNS_KEY_PEM`. Set `APPLE_TEAM_ID`, `APPLE_PASS_TYPE_ID`, `APNS_KEY_ID`, `APNS_TEAM_ID`.
 4. `NEXT_PUBLIC_APP_URL` must be public HTTPS — passes embed `${APP_URL}/api/wallet/apple` as their web service.

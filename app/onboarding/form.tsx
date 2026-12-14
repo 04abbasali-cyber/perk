@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { StampGrid } from "@/components/stamp-grid";
 import { LogoInput } from "@/components/logo-input";
 import { slugify } from "@/lib/slug";
+import { PRODUCT_NAME } from "@/lib/site";
 
 export function OnboardingForm({ appHost }: { appHost: string }) {
   const [state, action, pending] = useActionState<OnboardingState, FormData>(completeOnboarding, {});
@@ -90,7 +91,7 @@ export function OnboardingForm({ appHost }: { appHost: string }) {
         <div className="rounded-3xl p-5 text-white shadow-xl" style={{ background: color }}>
           <div className="flex items-center justify-between">
             <span className="text-lg font-semibold">{name || "Your shop"}</span>
-            <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">Perk</span>
+            <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">{PRODUCT_NAME}</span>
           </div>
           <div className="mt-6 rounded-2xl bg-white p-4 text-ink">
             <StampGrid stamps={preview} total={stamps} color={color} size="sm" />

@@ -16,6 +16,7 @@ import { bonusStampPositions, rewardTiers, statusLine } from "@/lib/domain/tiers
 import { brandGradient } from "@/lib/color";
 import { getEnv } from "@/lib/env";
 import { Qr } from "@/components/qr";
+import { PRODUCT_NAME } from "@/lib/site";
 
 export default async function ShopLandingPage({ params, searchParams }: PageProps<"/[slug]">) {
   const { slug } = await params;
@@ -112,7 +113,7 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
       <div className="min-h-10 flex-1" />
 
       <footer className="flex items-center justify-between gap-3 border-t border-line pt-6 text-[12.5px] text-ink-muted">
-        <span>Powered by <Link href="/" className="font-medium text-ink-soft hover:underline">Perk</Link></span>
+        <span>Powered by <Link href="/" className="font-medium text-ink-soft hover:underline">{PRODUCT_NAME}</Link></span>
         <span className="flex gap-3.5"><Link href="/privacy" className="hover:underline">Privacy</Link><Link href="/terms" className="hover:underline">Terms</Link></span>
       </footer>
     </main>

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { PerkMark } from "@/components/perk-mark";
-import { COMPANY, CONTACT_EMAIL, SOURCE_URL } from "@/lib/site";
+import { BrandLogo } from "@/components/brand-logo";
+import { COMPANY, CONTACT_EMAIL, PRODUCT_NAME, SOURCE_URL } from "@/lib/site";
 
 /** Shared site footer. `width` matches the page's content column so the columns line up. */
 export function SiteFooter({ width = "max-w-6xl" }: { width?: string }) {
@@ -9,12 +9,9 @@ export function SiteFooter({ width = "max-w-6xl" }: { width?: string }) {
       <div className={`mx-auto w-full ${width} px-5 py-12`}>
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] lg:gap-8">
           <div className="max-w-xs">
-            <div className="flex items-center gap-2">
-              <PerkMark className="h-6 w-6 text-accent" />
-              <span className="text-lg font-semibold tracking-tight text-ink">Perk</span>
-            </div>
+            <BrandLogo size="sm" />
             <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-              Digital stamp cards for coffee shops, delivered to Apple Wallet and Google Wallet. Free to use.
+              Digital stamp cards for independent cafés, in Apple Wallet and Google Wallet. Set up for you.
             </p>
           </div>
 
@@ -29,7 +26,7 @@ export function SiteFooter({ width = "max-w-6xl" }: { width?: string }) {
             <FooterLink href="/terms">Terms</FooterLink>
           </FooterCol>
 
-          <FooterCol title="Perk">
+          <FooterCol title={PRODUCT_NAME}>
             <FooterLink href={`mailto:${CONTACT_EMAIL}`}>Contact</FooterLink>
             <FooterLink href={SOURCE_URL}>Built on Perk (open source)</FooterLink>
           </FooterCol>
