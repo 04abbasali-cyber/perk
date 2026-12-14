@@ -8,12 +8,14 @@ import { isDomainError } from "@/lib/domain/errors";
 import { fieldErrors, formToObject, onboardingSchema, ONBOARDING_KEYS, type FieldErrors } from "@/lib/validation/shop";
 import { isStorageConfigured, uploadLogo } from "@/lib/storage/logos";
 import { track } from "@/lib/analytics";
+import { canCreateShop } from "@/lib/auth/signup";
 
 export type OnboardingState = { errors?: FieldErrors; values?: Record<string, string> };
 
 export async function completeOnboarding(_prev: OnboardingState, formData: FormData): Promise<OnboardingState> {
   const ownerEmail = await requireOwnerEmail();
   if (await getShopForOwnerEmail(db, ownerEmail)) redirect("/dashboard");
+  if (!canCreateShop(ownerEmail)) redirect("/onboarding");
 
   const values = formToObject(formData, [...ONBOARDING_KEYS, "slug"]);
   const parsed = onboardingSchema.safeParse(values);

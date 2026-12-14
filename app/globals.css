@@ -19,6 +19,9 @@
   --accent-ink: #f7f2e9;
   --accent-soft: #e4ece6;
   --brick: #b5452c;
+  /* Honey: the third colour, for reward moments only ("free drink ready"). Warm like crema, reads
+   * as good news where brick reads as a warning, and holds 5:1 on bottle green for large type. */
+  --honey: #d49a2a;
   --ok: #1f7a4a;
   --danger: #b5452c;
 }
@@ -36,6 +39,7 @@
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
   --color-brick: var(--brick);
+  --color-honey: var(--honey);
   --color-ok: var(--ok);
   --color-danger: var(--danger);
   --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
