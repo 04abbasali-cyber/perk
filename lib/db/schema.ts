@@ -1,5 +1,5 @@
 import {
-  pgTable, text, uuid, integer, timestamp, bigserial, primaryKey, uniqueIndex, index, jsonb, boolean,
+  pgTable, text, uuid, integer, timestamp, bigserial, primaryKey, uniqueIndex, index, jsonb, boolean, doublePrecision,
 } from "drizzle-orm/pg-core";
 import type { AdapterAccountType } from "next-auth/adapters";
 
@@ -35,6 +35,16 @@ export const shops = pgTable("shops", {
   staffPinVersion: integer("staff_pin_version").notNull().default(1),
   qrSecret: text("qr_secret").notNull(),
   googleClassId: text("google_class_id"),
+  /**
+   * Nearby reminder, off unless the owner turns it on. With coordinates set, Apple passes carry a
+   * location (a quiet lock-screen suggestion near the shop) and the Google class a merchant location
+   * (a notification, if the customer allows nearby passes). Wallets pick the radius, not us.
+   */
+  nearbyAlerts: boolean("nearby_alerts").notNull().default(false),
+  latitude: doublePrecision("latitude"),
+  longitude: doublePrecision("longitude"),
+  /** Optional lock-screen line for Apple. Blank means a default built from the card. */
+  nearbyText: text("nearby_text"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

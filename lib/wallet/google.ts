@@ -9,6 +9,7 @@ import { setGoogleObjectId } from "@/lib/db/queries/cards";
 import type { PassArtifact, WalletProvider } from "./types";
 import { describeTiers, summarizeRewards } from "@/lib/domain/tiers";
 import { PRODUCT_NAME } from "@/lib/site";
+import { nearbyLocation } from "./nearby";
 
 const API = "https://walletobjects.googleapis.com/walletobjects/v1";
 const SCOPE = "https://www.googleapis.com/auth/wallet_object.issuer";
@@ -35,6 +36,8 @@ export function buildLoyaltyClass(shop: Shop, issuerId: string, appUrl: string) 
     reviewStatus: "UNDER_REVIEW",
     countryCode: "CA",
     multipleDevicesAndHoldersAllowedStatus: "ONE_USER_ALL_DEVICES",
+    // Always sent so turning reminders off clears it on PATCH. Google sets the radius.
+    merchantLocations: (() => { const near = nearbyLocation(shop); return near ? [near] : []; })(),
   };
 }
 

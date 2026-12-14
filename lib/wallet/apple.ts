@@ -6,6 +6,7 @@ import { defaultAsset, shopLogoSet } from "./assets";
 import { renderStripPng } from "./strip-image";
 import { pushToCard } from "./apns";
 import { bonusStampPositions, describeTiers, summarizeRewards } from "@/lib/domain/tiers";
+import { nearbyLocation, nearbyText } from "./nearby";
 
 export function hexToRgb(hex: string): string {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
@@ -17,6 +18,7 @@ export type PassJsonOptions = { appUrl: string; passTypeId: string; teamId: stri
 
 /** Pure pass.json builder — the part worth unit-testing. */
 export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, teamId }: PassJsonOptions) {
+  const near = nearbyLocation(shop);
   return {
     formatVersion: 1,
     passTypeIdentifier: passTypeId,
@@ -32,6 +34,8 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
     authenticationToken: card.appleAuthToken,
     sharingProhibited: true,
     barcodes: [{ format: "PKBarcodeFormatQR", message: card.id, messageEncoding: "iso-8859-1", altText: card.shortCode }],
+    // Only when the owner turned nearby reminders on. iOS decides when to surface it.
+    ...(near ? { locations: [{ ...near, relevantText: nearbyText(shop, card) }] } : {}),
     storeCard: {
       // The strip image is the stamp grid; header carries the count so nothing overlays the strip.
       headerFields: [{ key: "stamps", label: "STAMPS", value: `${card.stamps}/${shop.stampsRequired}` }],

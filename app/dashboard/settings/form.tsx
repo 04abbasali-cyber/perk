@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { saveSettings, type SettingsState } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -22,6 +22,9 @@ type ShopSettings = {
   stampMode: "barista" | "customer";
   customerScanCooldownMin: number;
   logoUrl: string | null;
+  nearbyAlerts: boolean;
+  coordinates: string;
+  nearbyText: string;
 };
 
 export function SettingsForm({ shop }: { shop: ShopSettings }) {
@@ -32,6 +35,7 @@ export function SettingsForm({ shop }: { shop: ShopSettings }) {
   const [tiers, setTiers] = useState<RewardTier[]>(shop.rewardTiers);
   const [style, setStyle] = useState<StampStyle>(shop.stampStyle);
   const [mode, setMode] = useState(shop.stampMode);
+  const [nearby, setNearby] = useState(shop.nearbyAlerts);
   const e = state.errors ?? {};
   const milestones = tiers.map((t) => t.stamps).filter((n) => n > 0 && n < stamps);
 
@@ -40,7 +44,16 @@ export function SettingsForm({ shop }: { shop: ShopSettings }) {
   const removeTier = (i: number) => setTiers((ts) => ts.filter((_, j) => j !== i));
 
   return (
-    <form action={action} className="space-y-6">
+    // Submitted by hand so React doesn't reset the form after saving (a reset puts every field back
+    // to its first-render value, which unticks checkboxes and reverts inputs on screen).
+    <form
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        const data = new FormData(ev.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="space-y-6"
+    >
       <Card className="space-y-5">
         <CardTitle>Shop &amp; branding</CardTitle>
         <Field label="Shop name" htmlFor="name" error={e.name}><Input id="name" name="name" defaultValue={shop.name} required /></Field>
@@ -124,6 +137,26 @@ export function SettingsForm({ shop }: { shop: ShopSettings }) {
           <Select id="customerScanCooldownMin" name="customerScanCooldownMin" defaultValue={shop.customerScanCooldownMin}>
             {[5, 10, 15, 30, 60, 120, 240].map((m) => <option key={m} value={m}>{m >= 60 ? `${m / 60} hour${m > 60 ? "s" : ""}` : `${m} minutes`}</option>)}
           </Select>
+        </Field>
+      </Card>
+
+      <Card className="space-y-5">
+        <div>
+          <CardTitle>Nearby reminder</CardTitle>
+          <p className="mt-1 text-sm text-ink-muted">Off unless you turn it on. When a customer walks near your shop, their phone can show the card. On iPhone it&rsquo;s a quiet suggestion on the lock screen; on Android it&rsquo;s a notification, if they&rsquo;ve allowed nearby passes. The phone decides the distance and how often.</p>
+        </div>
+        <label className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" name="nearbyAlerts" checked={nearby} onChange={(ev) => setNearby(ev.target.checked)} className="mt-1 h-4 w-4 accent-[var(--accent)]" />
+          <span>
+            <span className="block text-sm font-medium">Remind customers when they&rsquo;re nearby</span>
+            <span className="block text-sm text-ink-muted">Updates every card the next time it refreshes.</span>
+          </span>
+        </label>
+        <Field label="Shop location" htmlFor="coordinates" error={e.coordinates} hint="In Google Maps, right-click your shop and click the numbers at the top to copy them.">
+          <Input id="coordinates" name="coordinates" defaultValue={shop.coordinates} placeholder="43.6532, -79.3832" inputMode="decimal" />
+        </Field>
+        <Field label="iPhone lock-screen message (optional)" htmlFor="nearbyText" error={e.nearbyText} hint="Leave blank to show how many stamps they have left.">
+          <Input id="nearbyText" name="nearbyText" defaultValue={shop.nearbyText} maxLength={80} placeholder="Fresh croissants until 11." />
         </Field>
       </Card>
 

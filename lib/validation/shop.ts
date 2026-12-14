@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isValidSlug } from "@/lib/slug";
 import { STAMP_STYLES } from "@/lib/db/schema";
+import { parseCoordinates } from "@/lib/wallet/nearby";
 
 export const MAX_BONUS_TIERS = 3;
 
@@ -31,8 +32,13 @@ export const shopSettingsSchema = z
     stampStyle: z.enum(STAMP_STYLES).default("check"),
     stampMode: z.enum(["barista", "customer"]),
     customerScanCooldownMin: z.coerce.number().int().min(1).max(1440),
+    nearbyAlerts: z.string().optional().transform((v) => v === "on"),
+    coordinates: z.string().trim().max(60).optional().default(""),
+    nearbyText: z.string().trim().max(80, "Keep it under 80 characters").optional().default(""),
   })
   .superRefine((v, ctx) => {
+    if (v.coordinates && !parseCoordinates(v.coordinates)) ctx.addIssue({ code: "custom", path: ["coordinates"], message: "Paste them like 43.6532, -79.3832" });
+    if (v.nearbyAlerts && !v.coordinates) ctx.addIssue({ code: "custom", path: ["coordinates"], message: "Add your shop's location to turn this on" });
     const seen = new Set<number>();
     for (const t of v.rewardTiers) {
       if (t.stamps >= v.stampsRequired) ctx.addIssue({ code: "custom", path: ["rewardTiers"], message: `Bonus rewards must need fewer than ${v.stampsRequired} stamps` });
@@ -40,7 +46,16 @@ export const shopSettingsSchema = z
       seen.add(t.stamps);
     }
   })
-  .transform((v) => ({ ...v, rewardTiers: [...v.rewardTiers].sort((a, b) => a.stamps - b.stamps) }));
+  .transform(({ coordinates, nearbyText, ...v }) => {
+    const at = parseCoordinates(coordinates);
+    return {
+      ...v,
+      rewardTiers: [...v.rewardTiers].sort((a, b) => a.stamps - b.stamps),
+      latitude: at?.latitude ?? null,
+      longitude: at?.longitude ?? null,
+      nearbyText: nearbyText || null,
+    };
+  });
 
 export const onboardingSchema = z
   .object({
@@ -81,4 +96,4 @@ export function formToObject(formData: FormData, keys: string[]): Record<string,
 }
 
 export const ONBOARDING_KEYS = ["name", "brandColor", "stampsRequired", "rewardText", "stampMode", "customerScanCooldownMin"];
-export const SETTINGS_KEYS = [...ONBOARDING_KEYS, "rewardTiers", "stampStyle"];
+export const SETTINGS_KEYS = [...ONBOARDING_KEYS, "rewardTiers", "stampStyle", "nearbyAlerts", "coordinates", "nearbyText"];

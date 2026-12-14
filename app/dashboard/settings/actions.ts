@@ -23,7 +23,9 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
     try { logoUrl = await uploadLogo(shop.slug, logo); } catch (e) { return { errors: { logo: e instanceof Error ? e.message : "Upload failed" } }; }
   }
   const updated = await updateShopSettings(db, shop.id, { ...parsed.data, ...(logoUrl ? { logoUrl } : {}) });
-  const brandingChanged = updated.name !== shop.name || updated.brandColor !== shop.brandColor || updated.logoUrl !== shop.logoUrl;
+  const brandingChanged =
+    updated.name !== shop.name || updated.brandColor !== shop.brandColor || updated.logoUrl !== shop.logoUrl ||
+    updated.nearbyAlerts !== shop.nearbyAlerts || updated.latitude !== shop.latitude || updated.longitude !== shop.longitude;
   if (brandingChanged) updateGoogleClass(updated).catch((e) => console.error("[google] class update failed", e));
   // updateShopSettings already bumped every card's updated_at, so the pass endpoint will serve the new
   // version. Nothing asks for it until we push, so the wallet passes go stale without this.
