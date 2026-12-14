@@ -8,6 +8,8 @@ const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["l
 const jetbrainsMono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  // Absolute URLs for share images; falls back to Next's own default when the env var is missing.
+  metadataBase: process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL) : undefined,
   title: { default: "Punchline: digital stamp cards for independent cafés", template: "%s · Punchline" },
   description: "Digital stamp cards for independent cafés, delivered to Apple Wallet and Google Wallet.",
 };
