@@ -165,7 +165,7 @@ function NameSearch({ slug, onPick }: { slug: string; onPick: (cardId: string) =
 
   useEffect(() => {
     const term = q.trim();
-    if (term.length < 2) { setResults(null); return; }
+    if (term.length < 2) return;
     let live = true;
     const t = setTimeout(async () => {
       const r = await staffSearch(slug, term).catch(() => []);
@@ -178,7 +178,7 @@ function NameSearch({ slug, onPick }: { slug: string; onPick: (cardId: string) =
     <div className="space-y-2">
       <label htmlFor="name-search" className="block text-sm font-medium text-ink-soft">Forgot their phone? Search by first name</label>
       <Input id="name-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Maya" autoComplete="off" autoCorrect="off" />
-      {results && (
+      {results && q.trim().length >= 2 && (
         results.length === 0 ? (
           <p className="text-sm text-ink-muted">No one by that name. Try the card code.</p>
         ) : (
