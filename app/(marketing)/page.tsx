@@ -1,237 +1,376 @@
 import Link from "next/link";
-import { StampGrid } from "@/components/stamp-grid";
-import { PerkMark } from "@/components/perk-mark";
-import { APP_HOST } from "@/lib/site";
+import { Fraunces, Instrument_Sans } from "next/font/google";
+import { PunchlineMark } from "@/components/punchline-mark";
+import { CONTACT_EMAIL } from "@/lib/site";
+import { WalletCard, FakeQr, CupGlyph } from "./wallet-card";
+import { LandingMotion } from "./landing-motion";
 import "./marketing.css";
 
-export const metadata = { title: "Perk: digital loyalty cards made easy" };
+const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", axes: ["opsz", "SOFT"], style: ["normal", "italic"] });
+const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument" });
 
-/** The sign-off address the client asked for on this page; the legal pages use CONTACT_EMAIL. */
-const FAQ_EMAIL = "hannah@junadesign.co.nz";
+export const metadata = {
+  title: { absolute: "Punchline: digital stamp cards for independent cafés" },
+  description: "Stamp cards that live in Apple Wallet and Google Wallet. We set it up, print your counter stand and train your staff. Free 60-day pilot, then CA$39/month.",
+};
+
+const PILOT_HREF = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Punchline pilot for my café")}`;
 
 export default function MarketingPage() {
   return (
-    <div className="mk flex flex-1 flex-col overflow-x-clip">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5">
-        <Link href="/" className="flex items-center gap-2">
-          <PerkMark className="h-6 w-6 text-accent" />
-          <span className="text-lg font-semibold tracking-tight">Perk</span>
-        </Link>
-        <Link href="/login" className="text-sm font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">Sign in</Link>
+    <div className={`pl ${fraunces.variable} ${instrument.variable}`} data-landing>
+      <a href="#main" className="pl-skip">Skip to content</a>
+
+      <header className="pl-nav-wrap">
+        <div className="pl-nav">
+          <Link href="/" className="pl-brand" aria-label="Punchline home">
+            <PunchlineMark className="pl-brand-mark" />
+            <span>Punchline</span>
+          </Link>
+          <nav className="pl-nav-links" aria-label="Main">
+            <a href="#how">How it works</a>
+            <a href="#dashboard">Dashboard</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <div className="pl-nav-end">
+            <Link href="/login" className="pl-nav-signin">Sign in</Link>
+            <a href={PILOT_HREF} className="pl-btn pl-btn--sm">Book a pilot</a>
+          </div>
+        </div>
       </header>
 
-      <main className="flex-1">
-        <section className="mx-auto grid w-full max-w-6xl gap-10 px-5 pb-16 pt-10 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-center md:pt-24">
-          <div className="min-w-0">
-            <h1 className="max-w-[16ch] text-5xl font-semibold leading-[1.04] tracking-tight [overflow-wrap:anywhere] md:text-6xl">Digital loyalty cards made easy.</h1>
-            <p className="mt-6 max-w-prose text-lg text-ink-soft">Create digital loyalty cards for customers to add to their Apple Wallet or Google Wallet. No app download required.</p>
-            <div className="mt-8 flex flex-wrap items-center gap-5">
-              <Link href="/login" className="inline-flex h-12 items-center rounded-full bg-ink px-6 text-base font-medium text-cream transition-colors hover:bg-black">Set up your shop</Link>
-              <a href="#how" className="text-sm font-medium text-ink-soft underline decoration-line underline-offset-4 transition-colors hover:text-ink">See how it works</a>
-            </div>
+      <main id="main">
+        {/* ── Hero: one object, centred. The card stamps itself on arrival. ── */}
+        <section className="pl-hero" data-hero>
+          <h1 className="pl-h1" data-hero-title>
+            <span className="pl-line"><span>Every tenth coffee</span></span>
+            <span className="pl-line">
+              <span>
+                is the{" "}
+                <em className="pl-punch">
+                  punchline
+                  <svg className="pl-punch-slash" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden>
+                    <path d="M4 30 C 90 22, 200 14, 296 8" pathLength={1} data-hero-slash />
+                  </svg>
+                </em>
+                .
+              </span>
+            </span>
+          </h1>
+          <p className="pl-lede" data-hero-fade>
+            Digital stamp cards for independent cafés. One scan at the counter and the card lives in Apple or Google Wallet. We set everything up for you.
+          </p>
+          <div className="pl-ctas" data-hero-fade>
+            <a href={PILOT_HREF} className="pl-btn">Start a free 60-day pilot</a>
+            <a href="#how" className="pl-btn pl-btn--ghost">See how it works</a>
           </div>
-          <div className="flex justify-start md:justify-end">
-            <PassVisual stamps={7} total={10} name="Your café" reward="Free coffee of your choice" code="ABCD-2345" />
-          </div>
-        </section>
 
-        <div id="how" className="mx-auto w-full max-w-6xl px-5">
-          <Stage n="01" label="Set up" title="Set up in 2 minutes." body="Name your shop, pick a colour and how many stamps earn the reward. Perk gives you a URL for your shop and a staff PIN to scan customers' cards.">
-            <SetupVisual />
-          </Stage>
-          <Stage
-            n="02"
-            label="Print"
-            title="One poster on the counter."
-            body="Print the provided A4 poster from your dashboard. Customers scan it and the card lands in their Apple or Google Wallet — no app download or account required."
-            more="No Apple or Google Wallet? Customers can also get a card emailed as a web link."
-          >
-            <PosterVisual />
-          </Stage>
-          <Stage n="03" label="Stamp" title="Scan, or let them scan." body="Scan your customer's pass with any device and tap +1 stamp. Alternatively, let customers scan a counter QR after their purchase, with a cool down so nobody stamps twice. Either way, their pass updates on their phone within seconds.">
-            <ScanVisual />
-          </Stage>
-          <Stage n="04" label="Redeem" title="Rewards stack until they're used." body="At your chosen limit the card resets and a reward is banked. Staff redeem it with a tap; your online dashboard records who stamped what, and you can fix a missed stamp any time.">
-            <RedeemVisual />
-          </Stage>
-        </div>
-
-        <section className="mx-auto w-full max-w-6xl px-5 py-20">
-          <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">What&rsquo;s in the box</h2>
-          <dl className="mt-8 grid gap-x-10 gap-y-6 md:grid-cols-2">
-            <Spec term={<>Apple Wallet &amp; Google Wallet</>} desc="Customers scan your QR code to add a card to their digital mobile wallet, or get a card emailed as a web link." />
-            <Spec term="Two stamping modes" desc="Staff-scan for control, customer-scan for speed. Switch any time in Settings." />
-            <Spec term="Anonymous by default" desc="No sign up or app downloads for customers. They can add an email later to back their card up." />
-            <Spec term="A dashboard, not a counter" desc="Every stamp, reward and adjustment is recorded with a timestamp. Track recent activity and redemptions in your dashboard." />
-            <Spec term="Your brand on the card" desc={`Logo and colour on the pass and the posters. Your URL is ${APP_HOST}/your-shop.`} />
-            <Spec term="Staff access without accounts" desc="A six-digit PIN opens the scanner on any phone. Refresh the PIN and every device signs out." />
-          </dl>
-        </section>
-
-        <section className="mx-auto w-full max-w-6xl px-5 py-20" id="pricing">
-          <div className="grid gap-10 md:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] md:items-start">
-            <div>
-              <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">Pricing</h2>
-              <p className="mt-3 max-w-prose text-ink-soft">Perk was built for a real caf&eacute; &mdash; and it&rsquo;s currently free during our trial launch period.</p>
+          <div className="pl-hero-stage" data-hero-stage>
+            <div className="pl-hero-card" data-hero-card>
+              <WalletCard stamps={2} id="hero" />
             </div>
-            <div className="rounded-3xl border border-line bg-paper p-6 sm:p-8">
-              <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <p className="text-5xl font-semibold tracking-tight">Free</p>
-                <span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent-strong">No card details asked</span>
-              </div>
-              <ul className="mt-6 grid gap-3 text-ink-soft sm:grid-cols-2 sm:gap-x-8">
-                {[
-                  "Apple Wallet, Google Wallet, and web card options",
-                  "Staff-scan and customer-scan modes",
-                  "Unlimited customers and stamps",
-                  "Printable counter posters",
-                  "Dashboard and staff PINs",
-                  "Your logo and colours on the card",
-                ].map((t) => (
-                  <li key={t} className="flex gap-2.5"><span aria-hidden className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-accent" />{t}</li>
-                ))}
-              </ul>
-              <Link href="/login" className="mt-8 inline-flex h-12 items-center rounded-full bg-ink px-6 text-base font-medium text-cream transition-colors hover:bg-black">Set up your shop</Link>
-            </div>
-          </div>
-        </section>
-
-        <section className="border-t border-line" id="faq">
-          <div className="mx-auto w-full max-w-6xl px-5 py-20">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">Frequently Asked Questions</h2>
-            <dl className="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-2">
-              <Faq q="Do my customers need to install an app?" a="No. They scan your poster and the card goes straight into Apple Wallet or Google Wallet. Anyone without a wallet gets a web card (URL) that works the same way." />
-              <Faq q="Do I need a scanner or any hardware?" a="No. Any phone or device with a camera works. Staff will access your private staff page with a PIN, point the camera at the customer's pass, and tap +1. There's a typed code fallback if the camera's unavailable." />
-              <Faq q="How long does it take to stamp?" a="Have the staff page ready, then scan, tap, done — a stamp takes about two seconds. If even that's too much, switch to self-serve mode: customers scan a counter QR themselves after buying." />
-              <Faq q="What stops people stamping themselves ten times?" a="In staff mode, only your team can stamp. In self-serve mode there's a per-card cool down you control, and every stamp lands in a dashboard so you can spot and fix anything odd." />
-              <Faq q="What if a customer loses their phone or deletes the pass?" a="Cards can be backed up with an email — one tap re-sends the link. And you can fix any card's stamps from the dashboard, with a note, any time." />
-              <Faq q="Why use digital loyalty cards?" a="Digital loyalty cards never get lost, making it easier for customers to return. For your business, reward updates happen in seconds, and every scan and redemption is tracked in your dashboard." />
-            </dl>
-            <p className="mt-10 text-ink-soft">
-              Question before you set up? Email <a className="font-medium text-accent-strong underline underline-offset-4" href={`mailto:${FAQ_EMAIL}`}>{FAQ_EMAIL}</a> &mdash; or just <Link href="/login" className="font-medium text-accent-strong underline underline-offset-4">try it</Link>; setup takes two minutes.
+            <p className="pl-chip pl-chip--a" data-hero-chip>
+              <span className="pl-chip-dot" aria-hidden /> +2 stamps on us
+            </p>
+            <p className="pl-chip pl-chip--b" data-hero-chip>
+              <WalletGlyph /> Added to Wallet
             </p>
           </div>
         </section>
+
+        {/* ── Gone: each line gets the tally slash as it scrolls past. ── */}
+        <section className="pl-gone" aria-labelledby="gone-title">
+          <h2 id="gone-title" className="pl-gone-title">Loyalty, minus the baggage.</h2>
+          <ul className="pl-strike">
+            {[
+              "Paper cards that go through the wash",
+              "An app nobody downloads",
+              "A tablet hogging the counter",
+              "Points maths at the till",
+              "A twelve-month contract",
+            ].map((t) => (
+              <li key={t} data-strike>
+                <span className="pl-strike-text">{t}</span>
+                <span className="pl-strike-slash" aria-hidden />
+              </li>
+            ))}
+          </ul>
+          <p className="pl-gone-after">Just a card in their phone that fills up every visit.</p>
+        </section>
+
+        {/* ── How it works: pinned, scroll-scrubbed. One card from scan to free drink. ── */}
+        <section className="pl-story" id="how" data-story aria-labelledby="how-title">
+          <div className="pl-story-inner">
+            <div className="pl-story-copy">
+              <div className="pl-story-head">
+                <h2 id="how-title" className="pl-kicker">How it works</h2>
+                <span className="pl-story-tally" aria-hidden data-tally>
+                  <i /><i /><i /><i /><b />
+                </span>
+              </div>
+              <ol className="pl-steps">
+                <li data-step>
+                  <span className="pl-step-num">01</span>
+                  <h3>Scan the counter stand</h3>
+                  <p>Customers point their camera at the QR, type a first name and email, and tap Add to Wallet. About twenty seconds.</p>
+                </li>
+                <li data-step>
+                  <span className="pl-step-num">02</span>
+                  <h3>It lives in their wallet</h3>
+                  <p>No app, no password. The card sits next to their boarding passes, with two bonus stamps to get going.</p>
+                </li>
+                <li data-step>
+                  <span className="pl-step-num">03</span>
+                  <h3>Staff tap +1</h3>
+                  <p>Your barista scans the card with any phone. Three seconds, and the new stamp lands on their phone.</p>
+                </li>
+                <li data-step>
+                  <span className="pl-step-num">04</span>
+                  <h3>Then, the punchline</h3>
+                  <p>Ten stamps and their phone says the free drink is ready. Staff redeem it with a tap and a fresh card starts.</p>
+                </li>
+              </ol>
+            </div>
+
+            <div className="pl-scene" aria-hidden>
+              <div className="pl-poster" data-poster>
+                <span className="pl-poster-logo">M&amp;B</span>
+                <p className="pl-poster-cafe">Maple &amp; Bean</p>
+                <p className="pl-poster-title">Scan for your free stamp card</p>
+                <div className="pl-poster-qr"><FakeQr seed={3} /></div>
+                <p className="pl-poster-bonus">2 stamps on us</p>
+                <p className="pl-poster-by"><PunchlineMark className="pl-poster-mark" /> Punchline</p>
+              </div>
+
+              <div className="pl-phone" data-phone>
+                <div className="pl-phone-screen">
+                  <div className="pl-camera" data-camera>
+                    <div className="pl-camera-qr"><FakeQr seed={3} /></div>
+                    <span className="pl-camera-frame" />
+                    <span className="pl-camera-line" data-scanline />
+                    <p className="pl-camera-label">Maple &amp; Bean stamp card</p>
+                  </div>
+                  <div className="pl-wallet" data-wallet>
+                    <p className="pl-wallet-title">Wallet</p>
+                    <span className="pl-ghost-pass pl-ghost-pass--1">Transit</span>
+                    <span className="pl-ghost-pass pl-ghost-pass--2">Library</span>
+                    <div className="pl-wallet-card" data-story-card>
+                      <WalletCard stamps={7} id="story" flip />
+                    </div>
+                  </div>
+                  <div className="pl-notif" data-notif>
+                    <span className="pl-notif-icon">M&amp;B</span>
+                    <span className="pl-notif-text">
+                      <b>Maple &amp; Bean</b>
+                      Your free drink is ready. Show this card at the counter.
+                    </span>
+                    <span className="pl-notif-time">now</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pl-staff" data-staff>
+                <p className="pl-staff-label">Staff · Maple &amp; Bean</p>
+                <p className="pl-staff-name">Maya</p>
+                <p className="pl-staff-count"><span data-staff-count>7</span> of 10</p>
+                <span className="pl-staff-btn" data-staff-btn>
+                  <span data-staff-plus>+1 stamp</span>
+                  <span data-staff-redeem className="pl-staff-redeem">Redeem free drink</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── Dashboard ── */}
+        <section className="pl-section pl-dash-section" id="dashboard" aria-labelledby="dash-title">
+          <div className="pl-section-head">
+            <h2 id="dash-title" className="pl-h2">Know your regulars <em>by name.</em></h2>
+            <p className="pl-sub">See who keeps coming back, who&rsquo;s one coffee from a free drink, and who you haven&rsquo;t seen in a while, so you can say hi next time they walk in.</p>
+          </div>
+
+          <div className="pl-dash" data-dash>
+            <div className="pl-dash-bar">
+              <span className="pl-dash-cafe"><span className="pl-card-logo">M&amp;B</span> Maple &amp; Bean</span>
+              <span className="pl-dash-note">Example dashboard · last 30 days</span>
+            </div>
+            <dl className="pl-stats">
+              <Stat label="Members" to={214} />
+              <Stat label="Came back" to={61} suffix="%" />
+              <Stat label="Visits stamped" to={1382} />
+              <Stat label="Free drinks given" to={97} />
+            </dl>
+            <div className="pl-dash-grid">
+              <div className="pl-dash-panel">
+                <p className="pl-dash-h">Visits per week</p>
+                <div className="pl-bars" data-bars>
+                  {[38, 46, 41, 55, 62, 58, 71, 80].map((v, i) => (
+                    <span key={i} style={{ height: `${v}%` }}><i>{`W${i + 1}`}</i></span>
+                  ))}
+                </div>
+              </div>
+              <div className="pl-dash-panel">
+                <p className="pl-dash-h">One coffee away</p>
+                <ul className="pl-people">
+                  <Person name="Maya" meta="9 of 10" hot />
+                  <Person name="Jordan" meta="9 of 10" hot />
+                  <Person name="Ahmed" meta="8 of 10" />
+                </ul>
+              </div>
+              <div className="pl-dash-panel">
+                <p className="pl-dash-h">Haven&rsquo;t seen in a while</p>
+                <ul className="pl-people">
+                  <Person name="Priya" meta="23 days" />
+                  <Person name="Luc" meta="31 days" />
+                  <Person name="Sam" meta="40 days" />
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── Done for you ── */}
+        <section className="pl-section" id="setup" aria-labelledby="setup-title">
+          <div className="pl-section-head">
+            <h2 id="setup-title" className="pl-h2">We do the setup. <em>You make the coffee.</em></h2>
+          </div>
+          <ol className="pl-timeline" data-timeline>
+            <span className="pl-timeline-line" data-timeline-line aria-hidden />
+            <li data-node>
+              <span className="pl-node" aria-hidden>1</span>
+              <h3>We build your card</h3>
+              <p>Your logo, your colours, your reward. You approve it before anyone sees it.</p>
+            </li>
+            <li data-node>
+              <span className="pl-node" aria-hidden>2</span>
+              <h3>We print your counter stand</h3>
+              <p>A sturdy A5 stand with your QR, ready to sit next to the till.</p>
+            </li>
+            <li data-node>
+              <span className="pl-node" aria-hidden>3</span>
+              <h3>We train your team</h3>
+              <p>Ten minutes. One PIN, one big button. That&rsquo;s the whole job.</p>
+            </li>
+          </ol>
+
+          <ul className="pl-trust">
+            <li><b>Two notifications, ever.</b> &ldquo;Stamp added&rdquo; and &ldquo;reward ready&rdquo;. No ads in anyone&rsquo;s lock screen.</li>
+            <li><b>Your list is yours.</b> Every customer belongs to your café. Export it any time.</li>
+            <li><b>Consent, on record.</b> Offers are opt-in, and we keep the exact wording and time each customer agreed.</li>
+            <li><b>Stored in Canada.</b> Customer data lives in a Canadian data centre.</li>
+          </ul>
+        </section>
+
+        {/* ── Pricing: a punched ticket ── */}
+        <section className="pl-section pl-pricing" id="pricing" aria-labelledby="price-title">
+          <div className="pl-section-head">
+            <h2 id="price-title" className="pl-h2">One price. <em>No surprises.</em></h2>
+          </div>
+          <div className="pl-ticket" data-ticket>
+            <div className="pl-ticket-stub">
+              <p className="pl-ticket-kicker">Pilot</p>
+              <p className="pl-ticket-big">60 days free</p>
+              <p className="pl-ticket-small">No card details. If it&rsquo;s not bringing people back, we part as friends.</p>
+              <span className="pl-ticket-punch" data-punch aria-hidden />
+            </div>
+            <div className="pl-ticket-main">
+              <p className="pl-ticket-kicker">Then</p>
+              <p className="pl-price"><span className="pl-price-cur">CA$</span>39<span className="pl-price-per">/month</span></p>
+              <ul className="pl-ticket-list">
+                <li>Setup, counter stand and staff training</li>
+                <li>Apple Wallet and Google Wallet</li>
+                <li>Unlimited customers and stamps</li>
+                <li>Owner dashboard and staff scanner</li>
+                <li>Cancel any time, keep your customer list</li>
+              </ul>
+              <a href={PILOT_HREF} className="pl-btn">Start a free 60-day pilot</a>
+            </div>
+          </div>
+        </section>
+
+        {/* ── FAQ ── */}
+        <section className="pl-section pl-faq" id="faq" aria-labelledby="faq-title">
+          <div className="pl-section-head">
+            <h2 id="faq-title" className="pl-h2">Questions owners ask.</h2>
+          </div>
+          <div className="pl-faq-list">
+            <Faq q="Do my customers need to download an app?" a="No. They scan the QR on your counter stand, type a first name and email, and the card goes straight into Apple Wallet or Google Wallet." />
+            <Faq q="Do I need a scanner or a tablet?" a="No. Staff use any phone with a camera. They open the staff page with a PIN, point it at the customer's card and tap +1." />
+            <Faq q="Does it work on Android?" a="Yes. iPhones get an Apple Wallet card, Android phones get a Google Wallet card. Same stamps, same rewards." />
+            <Faq q="What happens after the 60 days?" a="If you're happy, it's CA$39 a month. If not, we switch it off and send you your customer list. No contract either way." />
+            <Faq q="Will my customers get spammed?" a="No. Their phone only ever hears from us twice: when a stamp is added and when a reward is ready. Offers by email only go to people who ticked the box." />
+            <Faq q="What if someone loses their phone?" a="Their card is tied to their email, so we can send it again. You can also fix anyone's stamps from your dashboard." />
+          </div>
+        </section>
+
+        {/* ── Final CTA ── */}
+        <section className="pl-final" data-final aria-labelledby="final-title">
+          <PunchlineMark className="pl-final-mark" parts />
+          <h2 id="final-title" className="pl-final-title">Let&rsquo;s get your regulars counting.</h2>
+          <p className="pl-final-sub">Free for 60 days. We set it up, you serve the coffee.</p>
+          <a href={PILOT_HREF} className="pl-btn pl-btn--paper">Book a 15-minute call</a>
+        </section>
       </main>
 
-      <footer className="no-print border-t border-line">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-8 text-sm text-ink-muted">
-          <p>Perk &middot; digital loyalty cards</p>
-          <nav className="flex gap-5">
-            <Link href="/privacy" className="transition-colors hover:text-ink">Privacy</Link>
-            <Link href="/terms" className="transition-colors hover:text-ink">Terms</Link>
-            <Link href="/login" className="transition-colors hover:text-ink">Sign in</Link>
+      <footer className="pl-footer">
+        <div className="pl-footer-inner">
+          <span className="pl-brand"><PunchlineMark className="pl-brand-mark" /> Punchline</span>
+          <nav aria-label="Footer">
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/login">Sign in</Link>
+            <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
           </nav>
+          <p>Made in Canada. Apple Wallet is a trademark of Apple Inc. Google Wallet is a trademark of Google LLC.</p>
         </div>
       </footer>
+
+      <LandingMotion />
     </div>
   );
 }
 
-function Stage({ n, label, title, body, more, children }: { n: string; label: string; title: string; body: string; more?: string; children: React.ReactNode }) {
+function Stat({ label, to, suffix = "" }: { label: string; to: number; suffix?: string }) {
   return (
-    <section className="mk-stage grid gap-8 py-14 md:grid-cols-[minmax(0,2fr)_minmax(0,5fr)_minmax(0,4fr)] md:gap-10 md:py-20">
-      <p className="text-sm font-medium text-ink-muted">{n} &mdash; <span className="text-accent-strong">{label}</span></p>
-      <div className="min-w-0">
-        <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h2>
-        <p className="mt-3 max-w-prose text-ink-soft">{body}</p>
-        {more && <p className="mt-4 max-w-prose text-ink-soft">{more}</p>}
-      </div>
-      <div className="flex min-w-0 md:justify-end">{children}</div>
-    </section>
+    <div className="pl-stat">
+      <dt>{label}</dt>
+      <dd>
+        <span data-countup={to}>{to.toLocaleString("en-CA")}</span>
+        {suffix}
+      </dd>
+    </div>
+  );
+}
+
+function Person({ name, meta, hot = false }: { name: string; meta: string; hot?: boolean }) {
+  return (
+    <li className={hot ? "is-hot" : undefined}>
+      <span className="pl-avatar" aria-hidden>{name[0]}</span>
+      <span className="pl-person-name">{name}</span>
+      <span className="pl-person-meta">{hot ? <CupGlyph /> : null}{meta}</span>
+    </li>
   );
 }
 
 function Faq({ q, a }: { q: string; a: string }) {
   return (
-    <div className="border-t border-line pt-5">
-      <dt className="text-lg font-semibold">{q}</dt>
-      <dd className="mt-2 max-w-prose text-ink-soft">{a}</dd>
-    </div>
+    <details className="pl-faq-item">
+      <summary>
+        <span>{q}</span>
+        <span className="pl-faq-icon" aria-hidden />
+      </summary>
+      <p>{a}</p>
+    </details>
   );
 }
 
-function Spec({ term, desc }: { term: React.ReactNode; desc: string }) {
+function WalletGlyph() {
   return (
-    <div className="border-t border-line pt-4">
-      <dt className="font-semibold">{term}</dt>
-      <dd className="mt-1 text-ink-soft">{desc}</dd>
-    </div>
-  );
-}
-
-/** Placeholder QR blocks: a deterministic pattern, never a scannable code. */
-function QrBlock({ className = "", cells = 8 }: { className?: string; cells?: number }) {
-  return (
-    <span className={`grid gap-px bg-white ${className}`} style={{ gridTemplateColumns: `repeat(${cells}, minmax(0, 1fr))` }} aria-hidden>
-      {Array.from({ length: cells * cells }, (_, i) => (
-        <span key={i} className={(i * 7) % 5 < 2 || i % 3 === 0 ? "bg-ink" : "bg-white"} />
-      ))}
-    </span>
-  );
-}
-
-function PassVisual({ stamps, total, name, reward, code }: { stamps: number; total: number; name: string; reward: string; code: string }) {
-  return (
-    <figure className="mk-phone" aria-label={`Example wallet pass with ${stamps} of ${total} stamps`}>
-      <div className="mk-pass">
-        <div className="flex items-center justify-between text-xs opacity-90"><span>{name}</span><span>Perk</span></div>
-        <div className="mt-5 flex items-end justify-between">
-          <p className="text-[11px] uppercase tracking-wide opacity-80">Stamps</p>
-          <p className="text-2xl font-semibold leading-none">{stamps} <span className="text-base opacity-80">/ {total}</span></p>
-        </div>
-        <div className="mt-3 rounded-xl bg-white p-3 text-ink"><StampGrid stamps={stamps} total={total} color="var(--accent)" size="sm" /></div>
-        <p className="mt-4 text-[11px] uppercase tracking-wide opacity-80">Reward</p>
-        <p className="text-sm font-medium">{reward}</p>
-        <div className="mt-4 rounded-lg bg-white p-2 text-center">
-          <QrBlock className="mx-auto h-14 w-14" />
-          <p className="mt-1 font-mono text-[10px] text-ink">{code}</p>
-        </div>
-      </div>
-    </figure>
-  );
-}
-
-function SetupVisual() {
-  return (
-    <figure className="w-full max-w-xs rounded-card border border-line bg-paper p-5" aria-label="Setup preview: your shop URL and staff PIN">
-      <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">Your URL</p>
-      <p className="mt-1 font-mono text-sm">{APP_HOST}/<span className="rounded bg-accent-soft px-1 text-accent-strong">your-shop</span></p>
-      <p className="mt-5 text-xs font-medium uppercase tracking-wide text-ink-muted">Staff PIN</p>
-      <p className="mt-2 font-mono text-2xl leading-none tracking-[0.3em]">••••••</p>
-    </figure>
-  );
-}
-
-function PosterVisual() {
-  return (
-    <figure className="w-56 rounded-2xl bg-accent p-5 text-center text-accent-ink" aria-label="Counter poster preview">
-      <p className="text-lg font-semibold leading-tight">Get a free coffee</p>
-      <p className="mt-1 text-xs opacity-90">Collect 10 stamps</p>
-      <QrBlock className="mx-auto mt-4 h-24 w-24 rounded-lg p-2" />
-      <p className="mt-3 text-[11px] leading-snug opacity-90">Scan to add to Apple or Google Wallet, or have it emailed to you.</p>
-    </figure>
-  );
-}
-
-function ScanVisual() {
-  return (
-    <figure className="w-full max-w-xs rounded-card border border-line bg-paper p-5" aria-label="Staff scanner preview">
-      <div className="flex items-center justify-between"><p className="font-mono tracking-[0.2em]">ABCD-2345</p><p className="text-2xl font-semibold">6<span className="text-sm text-ink-muted"> / 10</span></p></div>
-      <div className="mt-3"><StampGrid stamps={6} total={10} color="var(--accent)" size="sm" /></div>
-      <div className="mt-4 grid grid-cols-2 gap-2"><span className="inline-flex h-10 items-center justify-center rounded-full bg-ink text-sm font-medium text-cream">+1 stamp</span><span className="inline-flex h-10 items-center justify-center rounded-full border border-line text-sm font-medium text-ink-muted">Redeem</span></div>
-    </figure>
-  );
-}
-
-function RedeemVisual() {
-  return (
-    <figure className="w-full max-w-xs rounded-card border border-line bg-paper" aria-label="Activity ledger preview">
-      <ul className="divide-y divide-line text-sm">
-        {[["Redeemed", "ABCD-2345", "Staff"], ["Reward earned", "ABCD-2345", "Staff"], ["Stamp", "ABCD-2345", "Staff"], ["Adjusted +1", "QRST-7890", "Owner"]].map(([t, c, s]) => (
-          <li key={t + c} className="flex items-center justify-between gap-3 px-4 py-2.5"><span className="font-medium">{t}</span><span className="font-mono text-ink-soft">{c}</span><span className="text-ink-muted">{s}</span></li>
-        ))}
-      </ul>
-    </figure>
+    <svg viewBox="0 0 20 20" className="pl-chip-icon" aria-hidden>
+      <rect x="2" y="4" width="16" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M2 8h16" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="14" cy="12" r="1.3" fill="currentColor" />
+    </svg>
   );
 }
