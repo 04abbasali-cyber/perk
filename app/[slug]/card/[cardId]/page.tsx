@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db/client";
 import { getShopBySlug, publicShop } from "@/lib/db/queries/shops";
 import { getCard } from "@/lib/db/queries/cards";
@@ -33,6 +33,7 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
   if (!shop) notFound();
   const card = await getCard(db, shop.id, cardId);
   if (!card) notFound();
+  if (card.mergedIntoId) redirect(`/${slug}/card/${card.id}/follow`);
   const pub = publicShop(shop);
   const platform = detectPlatform((await headers()).get("user-agent"));
   if (!(await holdsCard(shop.id, card.id))) return <LockedCard slug={slug} shop={pub} cardId={card.id} email={card.email} />;

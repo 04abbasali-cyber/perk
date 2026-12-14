@@ -1,0 +1,1 @@
+ALTER TABLE "cards" ADD COLUMN "merged_into_id" uuid;

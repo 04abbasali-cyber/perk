@@ -10,7 +10,7 @@ import { scheduleWalletUpdate } from "@/lib/wallet";
 import { clientIp, grantStaffAccess, hasStaffAccess, revokeStaffAccess } from "@/lib/staff/auth";
 import { toCardView, type CardView } from "@/lib/staff/card-view";
 import { cardQrIsCurrent, parseCardQr } from "@/lib/security/card-tokens";
-import { getCard } from "@/lib/db/queries/cards";
+import { resolveCard } from "@/lib/db/queries/cards";
 import type { Shop } from "@/lib/db/schema";
 import { track } from "@/lib/analytics";
 
@@ -54,19 +54,19 @@ export async function staffLookup(slug: string, scannedOrTyped: string): Promise
     if (!card) return { error: "No card found for that QR." };
     // The QR changes with every stamp, so an old screenshot of someone's card stops working.
     if (!cardQrIsCurrent(card, qr.sig)) return { error: "This QR is out of date, probably a screenshot. Ask them to open the card in their wallet, or type the code under the QR." };
-    return toCardView(shop, card);
+    return toCardView(shop, (await resolveCard(db, shop.id, card.id)) ?? card);
   }
   // Cards from before the rotating QR carried the bare card id: no longer accepted from the camera.
   if (UUID_RE.test(scannedOrTyped.trim())) return { error: "This is an old card QR. Type the code under the QR instead; their card updates after this stamp." };
   const card = await lookupCard(db, shop.id, scannedOrTyped);
   if (!card) return { error: "No card found for that code." };
-  return toCardView(shop, card);
+  return toCardView(shop, (await resolveCard(db, shop.id, card.id)) ?? card);
 }
 
 /** A customer picked from the name search. */
 export async function staffOpenCard(slug: string, cardId: string): Promise<ActionResult> {
   const shop = await requireStaffShop(slug);
-  const card = await getCard(db, shop.id, cardId);
+  const card = await resolveCard(db, shop.id, cardId);
   if (!card) return { error: "No card found." };
   return toCardView(shop, card);
 }

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { db } from "@/lib/db/client";
 import { getShopBySlug, publicShop } from "@/lib/db/queries/shops";
-import { getCard, setCardEmail } from "@/lib/db/queries/cards";
+import { getCard, resolveCard, setCardEmail } from "@/lib/db/queries/cards";
 import { confirmCardEmail, finishCard, joinCard } from "@/lib/domain/cards";
 import { scheduleWalletUpdate } from "@/lib/wallet";
 import { consentWording } from "@/lib/domain/consent";
@@ -29,10 +29,11 @@ async function clientIp(): Promise<string> {
 export async function getOrCreateCard(slug: string): Promise<{ cardId: string; shopId: string; reused: boolean }> {
   const shop = await getShopBySlug(db, slug);
   if (!shop) redirect("/");
-  const existing = await readCardCookie(shop.id);
-  if (existing && (await getCard(db, shop.id, existing))) {
-    await setCardCookie(shop.id, existing);
-    return { cardId: existing, shopId: shop.id, reused: true };
+  const held = await readCardCookie(shop.id);
+  const existing = held ? await resolveCard(db, shop.id, held) : null;
+  if (existing) {
+    await setCardCookie(shop.id, existing.id);
+    return { cardId: existing.id, shopId: shop.id, reused: true };
   }
   redirect(`/${slug}`);
 }
@@ -53,10 +54,11 @@ export async function joinShop(slug: string, then: string | undefined, token: st
   if (!shop) redirect("/");
   // This phone already has a card here (e.g. the form was left open in another tab): open that one
   // rather than making a second card that would sit next to it in the wallet.
-  const already = await readCardCookie(shop.id);
-  if (already && (await getCard(db, shop.id, already))) {
+  const heldId = await readCardCookie(shop.id);
+  const already = heldId ? await resolveCard(db, shop.id, heldId) : null;
+  if (already) {
     const p = String(formData.get("platform") ?? "web");
-    redirect(afterUrl(slug, already, then, token, cardUrl(slug, already, p === "apple" || p === "google" ? p : "web")));
+    redirect(afterUrl(slug, already.id, then, token, cardUrl(slug, already.id, p === "apple" || p === "google" ? p : "web")));
   }
   const values = {
     firstName: String(formData.get("firstName") ?? ""),

@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, lt, or, sql, isNull } from "drizzle-orm";
 import type { DbOrTx } from "@/lib/db/client";
 import { cards, shops, type Card, type Shop } from "@/lib/db/schema";
 import { looksLikeShortCode, normalizeShortCode } from "@/lib/security/short-code";
@@ -13,7 +13,7 @@ export type ListCardsResult = { items: Card[]; nextCursor: string | null };
 export async function listCards(db: DbOrTx, shopId: string, opts: ListCardsOptions = {}): Promise<ListCardsResult> {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   const sortKey = sql<Date>`COALESCE(${cards.lastStampedAt}, ${cards.createdAt})`;
-  const conds = [eq(cards.shopId, shopId)];
+  const conds = [eq(cards.shopId, shopId), isNull(cards.mergedIntoId)];
   if (opts.search?.trim()) {
     const q = opts.search.trim();
     const parts = [ilike(cards.email, `%${q}%`), ilike(cards.firstName, `%${q}%`)];
@@ -49,6 +49,13 @@ export async function setGoogleObjectId(db: DbOrTx, shopId: string, cardId: stri
 }
 
 export async function countCards(db: DbOrTx, shopId: string): Promise<number> {
-  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(cards).where(eq(cards.shopId, shopId));
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(cards).where(and(eq(cards.shopId, shopId), isNull(cards.mergedIntoId)));
   return row?.n ?? 0;
+}
+
+/** The card to use for this id: follows a merged duplicate to the card it was folded into. */
+export async function resolveCard(db: DbOrTx, shopId: string, cardId: string): Promise<Card | null> {
+  let card = await getCard(db, shopId, cardId);
+  for (let i = 0; card?.mergedIntoId && i < 3; i++) card = await getCard(db, shopId, card.mergedIntoId);
+  return card;
 }

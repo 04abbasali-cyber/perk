@@ -1,10 +1,13 @@
 import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { cards, walletRegistrations } from "@/lib/db/schema";
+import { mergeDeviceCards } from "@/lib/domain/cards";
 
 /** Serial numbers for passes on this device that changed since `passesUpdatedSince` (ms epoch string). */
 export async function GET(req: Request, ctx: RouteContext<"/api/wallet/apple/v1/devices/[deviceId]/registrations/[passTypeId]">) {
   const { deviceId } = await ctx.params;
+  // Catches duplicates added before merging existed; merged cards change now, so they're listed below.
+  await mergeDeviceCards(db, deviceId).catch((e) => console.error("[wallet] merge on refresh failed", e));
   const since = new URL(req.url).searchParams.get("passesUpdatedSince");
   const sinceDate = since && /^\d+$/.test(since) ? new Date(Number(since)) : null;
   const conds = [eq(walletRegistrations.deviceLibraryId, deviceId)];

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
 import { getShopBySlug } from "@/lib/db/queries/shops";
-import { getCard } from "@/lib/db/queries/cards";
+import { resolveCard } from "@/lib/db/queries/cards";
 import { createInstantCard, pruneAbandonedCards } from "@/lib/domain/cards";
 import { instantTermsWording } from "@/lib/domain/consent";
 import { readCardCookie, setCardCookie } from "@/lib/cookies/card-cookie";
@@ -30,7 +30,7 @@ export async function GET(req: Request, ctx: RouteContext<"/[slug]/add">) {
   if (!wallet || !ua || BOT_RE.test(ua)) return to(`/${slug}`);
 
   const held = await readCardCookie(shop.id);
-  let card = held ? await getCard(db, shop.id, held) : null;
+  let card = held ? await resolveCard(db, shop.id, held) : null;
   const reused = !!card;
   if (!card) {
     const ip = (req.headers.get("x-forwarded-for")?.split(",")[0] ?? req.headers.get("x-real-ip") ?? "unknown").trim();

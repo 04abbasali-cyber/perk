@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/client";
 import { getShopBySlug, publicShop } from "@/lib/db/queries/shops";
-import { getCard } from "@/lib/db/queries/cards";
+import { resolveCard } from "@/lib/db/queries/cards";
 import { readCardCookie } from "@/lib/cookies/card-cookie";
 import { detectPlatform } from "@/lib/ua";
 import { StampGrid } from "@/components/stamp-grid";
@@ -32,7 +32,7 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
   const tiers = rewardTiers(shop);
   const bonus = tiers.slice(0, -1);
   const cookieCard = await readCardCookie(shop.id);
-  const existing = cookieCard ? await getCard(db, shop.id, cookieCard) : null;
+  const existing = cookieCard ? await resolveCard(db, shop.id, cookieCard) : null;
   // New visitors see the head start they'll get; returning ones see their real count.
   const stamps = existing?.stamps ?? Math.min(shop.welcomeStamps, shop.stampsRequired - 1);
 

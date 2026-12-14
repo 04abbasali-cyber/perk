@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/client";
 import { getShopBySlug, publicShop } from "@/lib/db/queries/shops";
-import { getCard } from "@/lib/db/queries/cards";
+import { resolveCard } from "@/lib/db/queries/cards";
 import { stampCard } from "@/lib/domain/cards";
 import { CooldownActive, isDomainError } from "@/lib/domain/errors";
 import { verifyScanToken } from "@/lib/security/hmac";
@@ -55,7 +55,7 @@ export default async function ScanPage({ params, searchParams }: PageProps<"/[sl
 
   // Only the signed cookie says whose card this is (sign-up sets it before redirecting here).
   const cardId = await readCardCookie(shop.id);
-  const card = cardId ? await getCard(db, shop.id, cardId) : null;
+  const card = cardId ? await resolveCard(db, shop.id, cardId) : null;
 
   if (!card) {
     return (

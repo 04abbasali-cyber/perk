@@ -1,6 +1,6 @@
-import { and, desc, eq, ilike, lt, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, lt, sql } from "drizzle-orm";
 import type { Db, DbOrTx, Tx } from "@/lib/db/client";
-import { cards, consents, events, shops, type Card, type Event, type EventSource, type NewCard, type NewEvent, type Shop } from "@/lib/db/schema";
+import { cards, consents, events, shops, walletRegistrations, type Card, type Event, type EventSource, type NewCard, type NewEvent, type Shop } from "@/lib/db/schema";
 import { CardNotFound, CooldownActive, NoRewardAvailable, NothingToUndo, RecentlyStamped, ShopNotFound } from "./errors";
 import { applyStamp } from "./tiers";
 import { generateShortCode, looksLikeShortCode, normalizeShortCode } from "@/lib/security/short-code";
@@ -175,6 +175,77 @@ export async function confirmCardEmail(db: Db, shopId: string, cardId: string, n
   });
 }
 
+/**
+ * One phone, one card per shop. When a phone's Wallet holds several cards for a shop (rescanning the
+ * poster in a private tab, another browser), its guest cards (no email) are folded into the phone's
+ * main card: stamps and banked rewards move over, and the guest card's pass turns void. Cards with an
+ * email are never merged into each other (two people can share a phone).
+ */
+export async function mergeDeviceCards(db: Db, deviceId: string, now: Date = new Date()): Promise<{ shop: Shop; keeper: Card; merged: Card[] }[]> {
+  const rows = await db
+    .select({ card: cards })
+    .from(walletRegistrations)
+    .innerJoin(cards, eq(cards.id, walletRegistrations.cardId))
+    .where(and(eq(walletRegistrations.deviceLibraryId, deviceId), isNull(cards.mergedIntoId)));
+  const byShop = new Map<string, Card[]>();
+  for (const { card } of rows) byShop.set(card.shopId, [...(byShop.get(card.shopId) ?? []), card]);
+  const out: { shop: Shop; keeper: Card; merged: Card[] }[] = [];
+  for (const [shopId, list] of byShop) {
+    if (list.length < 2) continue;
+    const ranked = [...list].sort((a, b) =>
+      Number(!!b.email) - Number(!!a.email) ||
+      b.pendingRewards.length - a.pendingRewards.length ||
+      b.stamps - a.stamps ||
+      a.createdAt.getTime() - b.createdAt.getTime());
+    const keeperId = ranked[0].id;
+    const guests = ranked.slice(1).filter((c) => !c.email).map((c) => c.id);
+    if (guests.length === 0) continue;
+    const result = await db.transaction(async (tx) => {
+      const { card: keeper0, shop } = await lockCard(tx, shopId, keeperId);
+      let keeper = keeper0;
+      const merged: Card[] = [];
+      for (const id of guests) {
+        const { card: dup } = await lockCard(tx, shopId, id);
+        if (dup.mergedIntoId || dup.email) continue;
+        let state = { stamps: keeper.stamps, pendingRewards: [...keeper.pendingRewards, ...dup.pendingRewards] };
+        const earned: string[] = [];
+        for (let i = 0; i < dup.stamps; i++) {
+          const step = applyStamp(state, shop);
+          if (step.earned) earned.push(step.earned);
+          state = { stamps: step.stamps, pendingRewards: step.pendingRewards };
+        }
+        [keeper] = await tx
+          .update(cards)
+          .set({
+            stamps: state.stamps,
+            pendingRewards: state.pendingRewards,
+            pendingWelcomeStamps: keeper.emailConfirmedAt ? 0 : Math.max(keeper.pendingWelcomeStamps, dup.pendingWelcomeStamps),
+            lastStampedAt: [keeper.lastStampedAt, dup.lastStampedAt].filter(Boolean).sort((a, b) => b!.getTime() - a!.getTime())[0] ?? null,
+            updatedAt: now,
+          })
+          .where(eq(cards.id, keeper.id))
+          .returning();
+        const [gone] = await tx
+          .update(cards)
+          .set({ mergedIntoId: keeper.id, stamps: 0, pendingRewards: [], pendingWelcomeStamps: 0, updatedAt: now })
+          .where(eq(cards.id, dup.id))
+          .returning();
+        const evs: NewEvent[] = [];
+        if (dup.stamps > 0) {
+          evs.push({ shopId, cardId: keeper.id, type: "adjust", delta: dup.stamps, source: "system", note: "Merged duplicate card", createdAt: now });
+          evs.push({ shopId, cardId: dup.id, type: "adjust", delta: -dup.stamps, source: "system", note: "Merged into another card", createdAt: now });
+        }
+        for (const label of earned) evs.push(rewardEvent(shopId, keeper.id, { source: "system" }, label, now));
+        await appendEvents(tx, evs);
+        merged.push(gone);
+      }
+      return { shop, keeper, merged };
+    });
+    if (result.merged.length) out.push(result);
+  }
+  return out;
+}
+
 /** Scan-to-Wallet cards nobody kept: no email, never stamped, not in a wallet, older than a week. */
 export async function pruneAbandonedCards(db: DbOrTx, shopId: string, now: Date = new Date()): Promise<void> {
   const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
@@ -182,6 +253,11 @@ export async function pruneAbandonedCards(db: DbOrTx, shopId: string, now: Date 
     delete from cards c
     where c.shop_id = ${shopId} and c.email is null and c.last_stamped_at is null and c.stamps = 0
       and c.google_object_id is null and c.created_at < ${cutoff}
+      and not exists (select 1 from wallet_registrations w where w.card_id = c.id)`);
+  // Merged duplicates are only kept so their phone can fetch the voided pass; once it's deleted from Wallet, drop them.
+  await db.execute(sql`
+    delete from cards c
+    where c.shop_id = ${shopId} and c.merged_into_id is not null
       and not exists (select 1 from wallet_registrations w where w.card_id = c.id)`);
 }
 
@@ -325,7 +401,7 @@ export async function searchCardsByName(db: DbOrTx, shopId: string, q: string, l
   return db
     .select()
     .from(cards)
-    .where(and(eq(cards.shopId, shopId), ilike(cards.firstName, `${name}%`)))
+    .where(and(eq(cards.shopId, shopId), isNull(cards.mergedIntoId), ilike(cards.firstName, `${name}%`)))
     .orderBy(sql`${cards.lastStampedAt} desc nulls last`)
     .limit(limit);
 }

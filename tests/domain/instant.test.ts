@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestDb, fakeShop } from "../helpers/db";
-import { cards, consents, events, shops } from "@/lib/db/schema";
-import { confirmCardEmail, createInstantCard, finishCard, joinCard, pruneAbandonedCards } from "@/lib/domain/cards";
+import { cards, consents, events, shops, walletRegistrations } from "@/lib/db/schema";
+import { confirmCardEmail, createInstantCard, finishCard, joinCard, mergeDeviceCards, pruneAbandonedCards } from "@/lib/domain/cards";
 import { consentWording, instantTermsWording } from "@/lib/domain/consent";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
@@ -69,5 +69,47 @@ describe("scan-to-Wallet cards", () => {
     expect(ids).not.toContain(abandoned.id);
     expect(ids).toContain(fresh.id);
     expect(ids).toContain(kept.id);
+  });
+});
+
+describe("one card per phone", () => {
+  const register = (device: string, cardId: string) => t.db.insert(walletRegistrations).values({ deviceLibraryId: device, cardId, pushToken: "x" });
+
+  it("folds extra guest cards into the phone's main card and voids them", async () => {
+    const [{ id: s }] = await t.db.insert(shops).values(fakeShop({ slug: "merge", stampsRequired: 4, welcomeStamps: 2 })).returning({ id: shops.id });
+    const r = await joinCard(t.db, s, { firstName: "Main", email: "main@example.com", marketingOptIn: false, wording: { terms: "t", marketing: "m" } });
+    if (r.status !== "created") throw new Error("expected new card");
+    const guestA = await createInstantCard(t.db, s, "terms");
+    const guestB = await createInstantCard(t.db, s, "terms");
+    await t.db.update(cards).set({ stamps: 3 }).where(eq(cards.id, guestB.id));
+    for (const c of [r.card.id, guestA.id, guestB.id]) await register("phone-1", c);
+
+    const [m] = await mergeDeviceCards(t.db, "phone-1");
+    expect(m.keeper.id).toBe(r.card.id);
+    expect(m.merged.map((c) => c.id).sort()).toEqual([guestA.id, guestB.id].sort());
+    // 2 welcome + 3 moved over = 5 on a 4-stamp card: one reward banked, 1 stamp left.
+    expect(m.keeper).toMatchObject({ stamps: 1, pendingRewards: [expect.any(String)] });
+    const gone = await t.db.select().from(cards).where(eq(cards.id, guestB.id));
+    expect(gone[0]).toMatchObject({ mergedIntoId: r.card.id, stamps: 0 });
+    expect(await mergeDeviceCards(t.db, "phone-1")).toEqual([]);
+  });
+
+  it("never merges two cards that both have an email", async () => {
+    const [{ id: s }] = await t.db.insert(shops).values(fakeShop({ slug: "couple" })).returning({ id: shops.id });
+    const a = await joinCard(t.db, s, { firstName: "A", email: "a@example.com", marketingOptIn: false, wording: { terms: "t", marketing: "m" } });
+    const b = await joinCard(t.db, s, { firstName: "B", email: "b@example.com", marketingOptIn: false, wording: { terms: "t", marketing: "m" } });
+    await register("phone-2", a.card.id);
+    await register("phone-2", b.card.id);
+    expect(await mergeDeviceCards(t.db, "phone-2")).toEqual([]);
+  });
+
+  it("keeps guest cards on different phones apart", async () => {
+    const [{ id: s }] = await t.db.insert(shops).values(fakeShop({ slug: "apart" })).returning({ id: shops.id });
+    const a = await createInstantCard(t.db, s, "terms");
+    const b = await createInstantCard(t.db, s, "terms");
+    await register("phone-3", a.id);
+    await register("phone-4", b.id);
+    expect(await mergeDeviceCards(t.db, "phone-3")).toEqual([]);
+    expect(await mergeDeviceCards(t.db, "phone-4")).toEqual([]);
   });
 });

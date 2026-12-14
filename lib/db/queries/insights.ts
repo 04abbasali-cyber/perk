@@ -1,7 +1,10 @@
-import { and, asc, desc, eq, isNotNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import type { DbOrTx } from "@/lib/db/client";
 import { cards, events, shops } from "@/lib/db/schema";
 import { UNDO_NOTE } from "@/lib/domain/cards";
+
+/** A shop's cards, minus duplicates that were merged into another card. */
+const liveCards = (shopId: string) => and(eq(cards.shopId, shopId), isNull(cards.mergedIntoId))!;
 
 const DAY = 86_400_000;
 /** Members not stamped for this long show up under "Haven't seen in a while". */
@@ -43,7 +46,7 @@ export async function getInsights(db: DbOrTx, shopId: string, now: Date = new Da
           and (e.created_at at time zone 'UTC')::date > ("cards"."created_at" at time zone 'UTC')::date))::int`,
     })
     .from(cards)
-    .where(eq(cards.shopId, shopId));
+    .where(liveCards(shopId));
   const total = members?.total ?? 0;
   return {
     members: total,
@@ -62,7 +65,7 @@ export async function oneCoffeeAway(db: DbOrTx, shopId: string, limit = 6): Prom
     .select({ id: cards.id, firstName: cards.firstName, shortCode: cards.shortCode, stamps: cards.stamps, lastSeen })
     .from(cards)
     .innerJoin(shops, eq(shops.id, cards.shopId))
-    .where(and(eq(cards.shopId, shopId), eq(cards.stamps, sql`${shops.stampsRequired} - 1`)))
+    .where(and(liveCards(shopId), eq(cards.stamps, sql`${shops.stampsRequired} - 1`)))
     .orderBy(desc(lastSeen))
     .limit(limit)
     .then(mapDates);
@@ -74,7 +77,7 @@ export async function notSeenLately(db: DbOrTx, shopId: string, now: Date = new 
   return db
     .select({ id: cards.id, firstName: cards.firstName, shortCode: cards.shortCode, stamps: cards.stamps, lastSeen: cards.lastStampedAt })
     .from(cards)
-    .where(and(eq(cards.shopId, shopId), isNotNull(cards.lastStampedAt), lt(cards.lastStampedAt, cutoff)))
+    .where(and(liveCards(shopId), isNotNull(cards.lastStampedAt), lt(cards.lastStampedAt, cutoff)))
     .orderBy(desc(cards.stamps), asc(cards.lastStampedAt))
     .limit(limit)
     .then((rows) => mapDates(rows.map((r) => ({ ...r, lastSeen: r.lastSeen! }))));
@@ -117,7 +120,7 @@ export async function getPulse(db: DbOrTx, shopId: string, now: Date = new Date(
     db
       .select({ day: sql<string>`to_char((${cards.createdAt} at time zone 'UTC')::date, 'YYYY-MM-DD')`, n: sql<number>`count(*)::int` })
       .from(cards)
-      .where(and(eq(cards.shopId, shopId), sql`${cards.createdAt} >= ${start.toISOString()}::timestamptz`))
+      .where(and(liveCards(shopId), sql`${cards.createdAt} >= ${start.toISOString()}::timestamptz`))
       .groupBy(sql`1`),
     db
       .select({
@@ -129,9 +132,9 @@ export async function getPulse(db: DbOrTx, shopId: string, now: Date = new Date(
     db
       .select({ n: sql<number>`count(*)::int` })
       .from(cards)
-      .where(and(eq(cards.shopId, shopId), sql`${cards.createdAt} >= ${prevStart}::timestamptz`, sql`${cards.createdAt} < ${start.toISOString()}::timestamptz`)),
-    db.select({ waiting: sql<number>`coalesce(sum(jsonb_array_length(${cards.pendingRewards})), 0)::int` }).from(cards).where(eq(cards.shopId, shopId)),
-    db.select({ stamps: cards.stamps, n: sql<number>`count(*)::int` }).from(cards).where(eq(cards.shopId, shopId)).groupBy(cards.stamps),
+      .where(and(liveCards(shopId), sql`${cards.createdAt} >= ${prevStart}::timestamptz`, sql`${cards.createdAt} < ${start.toISOString()}::timestamptz`)),
+    db.select({ waiting: sql<number>`coalesce(sum(jsonb_array_length(${cards.pendingRewards})), 0)::int` }).from(cards).where(liveCards(shopId)),
+    db.select({ stamps: cards.stamps, n: sql<number>`count(*)::int` }).from(cards).where(liveCards(shopId)).groupBy(cards.stamps),
     db.select({ stampsRequired: shops.stampsRequired }).from(shops).where(eq(shops.id, shopId)),
   ]);
 

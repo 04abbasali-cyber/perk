@@ -37,6 +37,8 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
     webServiceURL: `${appUrl}/api/wallet/apple`,
     authenticationToken: card.appleAuthToken,
     sharingProhibited: true,
+    // A duplicate folded into the phone's main card: Wallet greys it out.
+    ...(card.mergedIntoId ? { voided: true } : {}),
     barcodes: [{ format: "PKBarcodeFormatQR", message: cardQrValue(card), messageEncoding: "iso-8859-1", altText: card.shortCode }],
     // Only when the owner turned nearby reminders on. iOS decides when to surface it.
     ...(near ? { locations: [{ ...near, relevantText: nearbyText(shop, card) }] } : {}),
@@ -51,7 +53,7 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
       auxiliaryFields: card.pendingRewards.length > 0 ? [{ key: "ready", label: "READY TO REDEEM", value: summarizeRewards(card.pendingRewards) }] : [],
       backFields: [
         // Changes on every stamp, reward and redemption; changeMessage makes iOS show it on the lock screen.
-        { key: "latest", label: "Latest", value: latestLine(shop, card), changeMessage: "%@" },
+        { key: "latest", label: "Latest", value: card.mergedIntoId ? `Merged into your other ${shop.name} card. You can delete this one.` : latestLine(shop, card), changeMessage: "%@" },
         ...(card.pendingWelcomeStamps > 0
           ? [{ key: "bonus", label: `${card.pendingWelcomeStamps} free stamps waiting`, value: `Add your email to collect them: ${appUrl}/${shop.slug}/card/${card.id}` }]
           : []),

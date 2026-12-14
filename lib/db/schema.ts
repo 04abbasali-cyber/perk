@@ -135,6 +135,8 @@ export const cards = pgTable(
     pendingWelcomeStamps: integer("pending_welcome_stamps").notNull().default(0),
     /** When the owner tapped the emailed link, proving the address is theirs. */
     emailConfirmedAt: timestamp("email_confirmed_at", { withTimezone: true }),
+    /** Set when this guest card was folded into another card on the same phone; its pass shows as voided. */
+    mergedIntoId: uuid("merged_into_id"),
     lastStampedAt: timestamp("last_stamped_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
