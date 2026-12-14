@@ -13,7 +13,8 @@
     "db:migrate": "drizzle-kit migrate",
     "typecheck": "next typegen && tsc --noEmit",
     "e2e": "playwright test",
-    "e2e:seed": "tsx scripts/seed-e2e.ts"
+    "e2e:seed": "tsx scripts/seed-e2e.ts",
+    "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",

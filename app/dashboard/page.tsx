@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireShop } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
-import { getShopStats, recentEvents } from "@/lib/db/queries/events";
+import { recentEvents } from "@/lib/db/queries/events";
+import { AWAY_AFTER_DAYS, INSIGHT_WINDOW_DAYS, getInsights, notSeenLately, oneCoffeeAway, type PersonRow } from "@/lib/db/queries/insights";
 import { getEnv } from "@/lib/env";
 import { Stat } from "@/components/stat";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,12 @@ export const metadata = { title: "Overview" };
 export default async function OverviewPage({ searchParams }: PageProps<"/dashboard">) {
   const { shop } = await requireShop();
   const sp = await searchParams;
-  const [stats, recent] = await Promise.all([getShopStats(db, shop.id), recentEvents(db, shop.id, 10)]);
+  const [stats, close, away, recent] = await Promise.all([
+    getInsights(db, shop.id),
+    oneCoffeeAway(db, shop.id),
+    notSeenLately(db, shop.id),
+    recentEvents(db, shop.id, 8),
+  ]);
   const url = `${getEnv().NEXT_PUBLIC_APP_URL}/${shop.slug}`;
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -42,12 +48,34 @@ export default async function OverviewPage({ searchParams }: PageProps<"/dashboa
         </div>
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-        <Stat label="Cards" value={stats.totalCards} />
-        <Stat label="Stamps today" value={stats.stampsToday} />
-        <Stat label="Stamps · 7 days" value={stats.stamps7d} />
-        <Stat label="Rewards earned" value={stats.rewardsEarned} />
-        <Stat label="Rewards redeemed" value={stats.rewardsRedeemed} />
+      <section aria-labelledby="numbers">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 id="numbers" className="text-lg">How it&rsquo;s going</h2>
+          <p className="text-xs text-ink-muted">Last {INSIGHT_WINDOW_DAYS} days</p>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <Stat label="Members" value={stats.members.toLocaleString("en-CA")} hint={stats.newMembers30d ? `+${stats.newMembers30d} new` : "All time"} />
+          <Stat label="Came back" value={stats.cameBack === null ? "–" : `${Math.round(stats.cameBack * 100)}%`} hint="Stamped again after joining" />
+          <Stat label="Visits stamped" value={stats.visits30d.toLocaleString("en-CA")} hint={`${stats.visitsToday} today`} />
+          <Stat label="Free drinks" value={stats.freeDrinks30d.toLocaleString("en-CA")} hint="Handed over" />
+        </div>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <PeopleCard
+          title="One coffee away"
+          blurb="Their next stamp earns the free drink. A nice one to mention at the till."
+          empty="Nobody is one stamp away right now."
+          people={close}
+          meta={(p) => `Seen ${ago(p.lastSeen)}`}
+        />
+        <PeopleCard
+          title="Haven't seen in a while"
+          blurb={`Regulars with no stamp in ${AWAY_AFTER_DAYS}+ days, closest to a reward first.`}
+          empty="Everyone's been in recently."
+          people={away}
+          meta={(p) => `${p.stamps} stamp${p.stamps === 1 ? "" : "s"} · last ${ago(p.lastSeen)}`}
+        />
       </div>
 
       <Card>
@@ -74,4 +102,40 @@ export default async function OverviewPage({ searchParams }: PageProps<"/dashboa
       </Card>
     </div>
   );
+}
+
+function PeopleCard({ title, blurb, empty, people, meta }: { title: string; blurb: string; empty: string; people: PersonRow[]; meta: (p: PersonRow) => string }) {
+  return (
+    <Card>
+      <CardTitle className="font-heading text-lg font-medium">{title}</CardTitle>
+      <p className="mt-0.5 text-sm text-ink-soft">{blurb}</p>
+      {people.length === 0 ? (
+        <p className="mt-4 text-sm text-ink-muted">{empty}</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-line">
+          {people.map((p) => (
+            <li key={p.id}>
+              <Link href={`/dashboard/customers?q=${encodeURIComponent(p.shortCode)}`} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:bg-cream/60">
+                <span className="flex min-w-0 items-center gap-3">
+                  <span aria-hidden className="grid h-8 w-8 flex-none place-items-center rounded-full bg-accent-soft font-heading text-sm text-accent">{(p.firstName ?? "?").slice(0, 1).toUpperCase()}</span>
+                  <span className="truncate font-medium text-ink">{p.firstName ?? "No name"}</span>
+                  <span className="font-mono text-xs text-ink-muted">{p.shortCode}</span>
+                </span>
+                <span className="shrink-0 text-xs text-ink-muted">{meta(p)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function ago(d: Date): string {
+  const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.round(days / 7)} weeks ago`;
+  return `${Math.round(days / 30)} months ago`;
 }
