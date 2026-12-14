@@ -31,12 +31,12 @@ export function SiteFooter({ width = "max-w-6xl" }: { width?: string }) {
 
           <FooterCol title="Perk">
             <FooterLink href={`mailto:${CONTACT_EMAIL}`}>Contact</FooterLink>
-            <FooterLink href={SOURCE_URL}>Source on GitHub</FooterLink>
+            <FooterLink href={SOURCE_URL}>Built on Perk (open source)</FooterLink>
           </FooterCol>
         </div>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-line pt-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; {new Date().getFullYear()} {COMPANY}. Built in New Zealand.</p>
+          <p>&copy; {new Date().getFullYear()} {COMPANY}. Made in Canada.</p>
           <p>Apple Wallet is a trademark of Apple Inc. Google Wallet is a trademark of Google LLC.</p>
         </div>
       </div>

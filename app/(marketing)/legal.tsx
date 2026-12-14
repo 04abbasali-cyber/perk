@@ -2,8 +2,8 @@ import Link from "next/link";
 import { PerkMark } from "@/components/perk-mark";
 import { SiteFooter } from "@/components/site-footer";
 
-export const LEGAL_UPDATED = "16 September 2026";
-export { COMPANY, CONTACT_EMAIL } from "@/lib/site";
+export const LEGAL_UPDATED = "13 December 2026";
+export { COMPANY, CONTACT_EMAIL, PRODUCT_NAME, PROVINCE } from "@/lib/site";
 
 /** Shared shell for the privacy policy and terms pages. */
 export function LegalPage({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) {

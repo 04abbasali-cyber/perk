@@ -14,7 +14,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1 };
 
-const GA_ID = "G-T4K2435ZVQ";
+/** Our own GA4 property, if any. Unset = no Google Analytics at all. */
+const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -22,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         {children}
         {/* GA4 with Consent Mode denied before config: cookieless pings, no banner needed. Production only. */}
-        {process.env.NODE_ENV === "production" ? (
+        {process.env.NODE_ENV === "production" && GA_ID ? (
           <>
             <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
             <Script id="ga-init" strategy="afterInteractive">
