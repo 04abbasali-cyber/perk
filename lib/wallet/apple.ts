@@ -7,7 +7,7 @@ import { defaultAsset, shopLogoSet } from "./assets";
 import { renderCardArtPng } from "./strip-image";
 import { readableOn } from "@/lib/color";
 import { pushToCard } from "./apns";
-import { describeTiers, summarizeRewards } from "@/lib/domain/tiers";
+import { describeTiers, rewardTiers, statusLine, summarizeRewards } from "@/lib/domain/tiers";
 import { nearbyLocation, nearbyText } from "./nearby";
 
 export function hexToRgb(hex: string): string {
@@ -50,6 +50,8 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
       ],
       auxiliaryFields: card.pendingRewards.length > 0 ? [{ key: "ready", label: "READY TO REDEEM", value: summarizeRewards(card.pendingRewards) }] : [],
       backFields: [
+        // Changes on every stamp, reward and redemption; changeMessage makes iOS show it on the lock screen.
+        { key: "latest", label: "Latest", value: statusLine(card.stamps, card.pendingRewards, rewardTiers(shop)), changeMessage: "%@" },
         { key: "shop", label: "Shop", value: shop.name },
         { key: "code", label: "Card code", value: card.shortCode },
         { key: "link", label: "Open my card", value: `${appUrl}/${shop.slug}/card/${card.id}` },
