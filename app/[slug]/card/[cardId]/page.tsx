@@ -52,7 +52,7 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
           )}
         </div>
         <div className="mt-5 rounded-2xl bg-white p-4 text-ink">
-          <StampGrid stamps={card.stamps} total={shop.stampsRequired} color={shop.brandColor} style={shop.stampStyle} milestones={bonusStampPositions(shop)} />
+          <StampGrid stamps={card.stamps} total={shop.stampsRequired} color={shop.brandColor} style={shop.stampStyle} imageUrl={shop.stampImageUrl} milestones={bonusStampPositions(shop)} />
           <RewardTiersList shop={shop} className="mt-3" />
         </div>
       </section>

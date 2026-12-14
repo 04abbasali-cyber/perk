@@ -6,16 +6,16 @@ import { isValidSlug } from "@/lib/slug";
 import { randomPin, randomToken } from "@/lib/security/random";
 
 export type ShopSettingsPatch = Partial<
-  Pick<Shop, "name" | "logoUrl" | "brandColor" | "stampsRequired" | "rewardText" | "rewardTiers" | "stampStyle" | "pattern" | "stampLook" | "stampColor" | "coverUrl" | "stampMode" | "customerScanCooldownMin" | "welcomeStamps" | "nearbyAlerts" | "latitude" | "longitude" | "nearbyText">
+  Pick<Shop, "name" | "logoUrl" | "brandColor" | "stampsRequired" | "rewardText" | "rewardTiers" | "stampStyle" | "pattern" | "stampLook" | "stampColor" | "coverUrl" | "photoMood" | "stampImageUrl" | "stampMode" | "customerScanCooldownMin" | "welcomeStamps" | "nearbyAlerts" | "latitude" | "longitude" | "nearbyText">
 >;
 
 export type CreateShopInput = { name: string; slug: string } & Omit<ShopSettingsPatch, "name">;
 
-export type PublicShop = Pick<Shop, "id" | "slug" | "name" | "logoUrl" | "brandColor" | "stampsRequired" | "rewardText" | "rewardTiers" | "stampStyle" | "pattern" | "stampLook" | "stampColor" | "coverUrl" | "stampMode">;
+export type PublicShop = Pick<Shop, "id" | "slug" | "name" | "logoUrl" | "brandColor" | "stampsRequired" | "rewardText" | "rewardTiers" | "stampStyle" | "pattern" | "stampLook" | "stampColor" | "coverUrl" | "photoMood" | "stampImageUrl" | "stampMode">;
 
 export function publicShop(shop: Shop): PublicShop {
-  const { id, slug, name, logoUrl, brandColor, stampsRequired, rewardText, rewardTiers, stampStyle, pattern, stampLook, stampColor, coverUrl, stampMode } = shop;
-  return { id, slug, name, logoUrl, brandColor, stampsRequired, rewardText, rewardTiers, stampStyle, pattern, stampLook, stampColor, coverUrl, stampMode };
+  const { id, slug, name, logoUrl, brandColor, stampsRequired, rewardText, rewardTiers, stampStyle, pattern, stampLook, stampColor, coverUrl, photoMood, stampImageUrl, stampMode } = shop;
+  return { id, slug, name, logoUrl, brandColor, stampsRequired, rewardText, rewardTiers, stampStyle, pattern, stampLook, stampColor, coverUrl, photoMood, stampImageUrl, stampMode };
 }
 
 export async function createShopForOwner(db: Db, ownerEmail: string, input: CreateShopInput): Promise<Shop> {

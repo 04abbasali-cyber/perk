@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import sharp from "sharp";
+import { Resvg } from "@resvg/resvg-js";
 import { renderCardArtSvg, resolveStampInk, PANEL_PAPER } from "@/lib/card-art";
 import { renderCardArtPng, type ArtShop } from "@/lib/wallet/strip-image";
 import { CARD_PATTERNS, STAMP_LOOKS, STAMP_STYLES } from "@/lib/db/schema";
@@ -51,6 +53,27 @@ describe("card art", () => {
     expect(svg).not.toContain("<pattern");
   });
 
+  it("puts the café's own image in each stamp", () => {
+    const svg = renderCardArtSvg({ ...base, stamps: 3, total: 8, stampImageHref: "https://x.test/stamp.png" });
+    // 3 collected stamps plus the faint hint in the last slot.
+    expect(svg.match(/href="https:\/\/x.test\/stamp.png"/g)).toHaveLength(4);
+    expect(svg).toContain("<clipPath");
+  });
+
+  it("darkens or tints a photo by mood", () => {
+    const photo = { ...base, coverHref: "https://x.test/a.jpg" };
+    expect(renderCardArtSvg({ ...photo, stampLook: "classic", photoMood: "natural" })).not.toContain('fill="#000"');
+    expect(renderCardArtSvg({ ...photo, stampLook: "classic", photoMood: "moody" })).toContain('fill="#000" fill-opacity="0.4"');
+    expect(renderCardArtSvg({ ...photo, photoMood: "tinted" })).toContain(`fill="${base.brandColor}" fill-opacity="0.58"`);
+  });
+
+  it("renders a stamp image through resvg", async () => {
+    const dot = await sharp({ create: { width: 64, height: 64, channels: 4, background: { r: 200, g: 30, b: 30, alpha: 1 } } }).png().toBuffer();
+    const svg = renderCardArtSvg({ ...base, stamps: 5, total: 10, stampImageHref: `data:image/png;base64,${dot.toString("base64")}` });
+    const png = new Resvg(svg).render().asPng();
+    expect(png.length).toBeGreaterThan(1000);
+  });
+
   it("only animates in the preview", () => {
     expect(renderCardArtSvg(base)).not.toContain("<style>");
     expect(renderCardArtSvg({ ...base, animateIndex: 2 })).toContain('class="pl-stamp-new"');
@@ -58,7 +81,7 @@ describe("card art", () => {
 
   it("renders every pattern, look and icon as a PNG", async () => {
     for (const pattern of CARD_PATTERNS) for (const stampLook of STAMP_LOOKS) {
-      const shop: ArtShop = { brandColor: "#24506b", pattern, stampLook, stampColor: null, stampStyle: STAMP_STYLES[CARD_PATTERNS.indexOf(pattern) * 2], stampsRequired: 10, coverUrl: null, rewardTiers: [], rewardText: "Free coffee" };
+      const shop: ArtShop = { brandColor: "#24506b", pattern, stampLook, stampColor: null, photoMood: "natural" as const, stampImageUrl: null, stampStyle: STAMP_STYLES[CARD_PATTERNS.indexOf(pattern) * 2], stampsRequired: 10, coverUrl: null, rewardTiers: [], rewardText: "Free coffee" };
       const png = await renderCardArtPng(shop, 4, { scale: 1 });
       expect(png.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
     }

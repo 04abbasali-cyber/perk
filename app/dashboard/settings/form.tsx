@@ -8,8 +8,7 @@ import { Field } from "@/components/ui/label";
 import { Card, CardTitle } from "@/components/ui/card";
 import { CardDesigner } from "@/components/card-designer/designer";
 import type { CardDesign } from "@/lib/card-design";
-import { LogoInput } from "@/components/logo-input";
-import type { CardPattern, RewardTier, StampLook, StampStyle } from "@/lib/db/schema";
+import type { CardPattern, PhotoMood, RewardTier, StampLook, StampStyle } from "@/lib/db/schema";
 import { MAX_BONUS_TIERS } from "@/lib/validation/shop";
 
 type ShopSettings = {
@@ -23,6 +22,8 @@ type ShopSettings = {
   stampLook: StampLook;
   stampColor: string | null;
   coverUrl: string | null;
+  photoMood: PhotoMood;
+  stampImageUrl: string | null;
   welcomeStamps: number;
   stampMode: "barista" | "customer";
   customerScanCooldownMin: number;
@@ -34,13 +35,17 @@ type ShopSettings = {
 
 export function SettingsForm({ shop }: { shop: ShopSettings }) {
   const [state, action, pending] = useActionState<SettingsState, FormData>(saveSettings, {});
-  const [design, setDesign] = useState<CardDesign>({ name: shop.name, brandColor: shop.brandColor, stampStyle: shop.stampStyle, pattern: shop.pattern, stampLook: shop.stampLook, stampColor: shop.stampColor, stampsRequired: shop.stampsRequired, rewardText: shop.rewardText, welcomeStamps: shop.welcomeStamps });
-  // Photo behind the stamps: the saved one, a local preview of a new pick, or removed.
-  const [coverPreview, setCoverPreview] = useState<string | null>(null);
-  const [coverRemoved, setCoverRemoved] = useState(false);
-  const coverShown = coverPreview ?? (coverRemoved ? null : shop.coverUrl);
+  const [design, setDesignState] = useState<CardDesign>({ name: shop.name, brandColor: shop.brandColor, stampStyle: shop.stampStyle, pattern: shop.pattern, stampLook: shop.stampLook, stampColor: shop.stampColor, logoUrl: shop.logoUrl, coverUrl: shop.coverUrl, photoMood: shop.photoMood, stampImageUrl: shop.stampImageUrl, stampsRequired: shop.stampsRequired, rewardText: shop.rewardText, welcomeStamps: shop.welcomeStamps });
   const stamps = design.stampsRequired;
-  const [tiers, setTiers] = useState<RewardTier[]>(shop.rewardTiers);
+  const [tiers, setTiersState] = useState<RewardTier[]>(shop.rewardTiers);
+
+  // Unsaved changes: every edit bumps a counter; a successful save marks the counter it sent as clean.
+  const [edits, setEdits] = useState(0);
+  const [submitted, setSubmitted] = useState(0);
+  const touch = () => setEdits((n) => n + 1);
+  const dirty = edits !== (state.ok ? submitted : 0);
+  const setDesign = (d: CardDesign) => { setDesignState(d); touch(); };
+  const setTiers: typeof setTiersState = (v) => { setTiersState(v); touch(); };
   const [mode, setMode] = useState(shop.stampMode);
   const [nearby, setNearby] = useState(shop.nearbyAlerts);
   const e = state.errors ?? {};
@@ -56,8 +61,10 @@ export function SettingsForm({ shop }: { shop: ShopSettings }) {
       onSubmit={(ev) => {
         ev.preventDefault();
         const data = new FormData(ev.currentTarget);
+        setSubmitted(edits);
         startTransition(() => action(data));
       }}
+      onChange={touch}
       className="space-y-6"
     >
       <Card className="space-y-6">
@@ -69,66 +76,9 @@ export function SettingsForm({ shop }: { shop: ShopSettings }) {
           value={design}
           onChange={setDesign}
           errors={e}
-          logoUrl={shop.logoUrl}
-          coverUrl={coverShown}
           milestones={tiers.map((t) => t.stamps)}
           hiddenInputs
-          photoSlot={
-            <div className="space-y-2 rounded-2xl border border-dashed border-line bg-paper p-3.5">
-              <input type="hidden" name="removeCover" value={coverRemoved && !coverPreview ? "1" : ""} />
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium text-ink">Or use a photo</p>
-                  <p className="text-xs text-ink-muted">Your shopfront, your counter, your best latte. It goes behind the stamps.</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="cursor-pointer rounded-full bg-accent-soft px-4 py-2 text-sm font-medium text-accent-strong hover:brightness-95">
-                    {coverShown ? "Change photo" : "Add a photo"}
-                    <input
-                      type="file"
-                      name="cover"
-                      accept="image/png,image/jpeg,image/webp,image/gif"
-                      className="sr-only"
-                      onChange={(ev) => {
-                        const f = ev.target.files?.[0];
-                        if (!f) return;
-                        if (f.size > 8 * 1024 * 1024) { ev.target.value = ""; alert("That photo is over 8 MB. Try a smaller one."); return; }
-                        setCoverPreview(URL.createObjectURL(f));
-                        setCoverRemoved(false);
-                      }}
-                    />
-                  </label>
-                  {coverShown && (
-                    <button
-                      type="button"
-                      className="rounded-full px-3 py-2 text-sm text-ink-soft hover:text-ink"
-                      onClick={(ev) => {
-                        const input = ev.currentTarget.parentElement?.querySelector<HTMLInputElement>('input[name="cover"]');
-                        if (input) input.value = "";
-                        setCoverPreview(null);
-                        setCoverRemoved(true);
-                      }}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </div>
-              {e.cover && <p className="text-sm text-danger">{e.cover}</p>}
-              {coverShown && design.stampLook !== "floating" && <p className="text-xs text-ink-muted">Tip: the Bold stamp style shows off more of your photo.</p>}
-            </div>
-          }
         >
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-ink">Logo</p>
-            <div className="flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {shop.logoUrl && <img src={shop.logoUrl} alt="" className="h-11 w-11 rounded-lg border border-line bg-white object-contain" />}
-              <LogoInput />
-            </div>
-            {e.logo ? <p className="text-sm text-danger">{e.logo}</p> : <p className="text-sm text-ink-muted">{shop.logoUrl ? "Upload to replace the current logo." : "Square PNG or SVG. Without one, your initials go on the card."}</p>}
-          </div>
-
           <div className="space-y-3">
             <div>
               <p className="text-sm font-semibold text-ink">Bonus rewards along the way</p>
@@ -191,9 +141,16 @@ export function SettingsForm({ shop }: { shop: ShopSettings }) {
         </Field>
       </Card>
 
-      <div className="flex items-center gap-4">
-        <Button type="submit" size="lg" loading={pending}>Save changes</Button>
-        {state.ok && <p className="text-sm text-ok">Saved.</p>}
+      {/* Always in reach: the form is long, and picked files only upload when it's saved. */}
+      <div className={`sticky bottom-0 z-20 -mx-4 flex items-center gap-4 border-t px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:px-5 ${dirty ? "border-honey/50 bg-paper/95 shadow-[0_-8px_30px_-12px_rgba(24,41,31,0.35)]" : "border-line bg-cream/90"}`}>
+        <Button type="submit" size="lg" loading={pending} disabled={!dirty && !pending}>Save changes</Button>
+        <p className="text-sm" aria-live="polite">
+          {pending ? <span className="text-ink-muted">Saving…</span>
+            : dirty ? <span className="font-medium text-ink">You have unsaved changes</span>
+            : state.ok ? <span className="text-ok">Saved. Cards update on their next refresh.</span>
+            : state.errors ? <span className="text-danger">Check the highlighted fields.</span>
+            : <span className="text-ink-muted">All changes saved</span>}
+        </p>
       </div>
     </form>
   );

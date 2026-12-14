@@ -15,10 +15,12 @@ export type StampGridProps = {
    *  Both read as "slot still open"; the dashed ring uses Ink Muted, not Hairline, so ten empty
    *  slots stay legible on a phone. */
   emptyStyle?: "solid" | "dashed";
+  /** The café's own stamp image, used instead of the icon. */
+  imageUrl?: string | null;
 };
 
 /** Row(s) of stamp cells. Server-safe. */
-export function StampGrid({ stamps, total, color, size = "md", className = "", style = "check", milestones = [], emptyStyle = "solid" }: StampGridProps) {
+export function StampGrid({ stamps, total, color, size = "md", className = "", style = "check", milestones = [], emptyStyle = "solid", imageUrl = null }: StampGridProps) {
   const dim = size === "sm" ? "h-6 w-6" : size === "lg" ? "h-12 w-12" : "h-9 w-9";
   const cols = total <= 5 ? total : total <= 8 ? 4 : 5;
   return (
@@ -33,14 +35,15 @@ export function StampGrid({ stamps, total, color, size = "md", className = "", s
             className={`flex ${dim} items-center justify-center rounded-full border-2 transition-colors`}
             style={{
               ...(filled
-                ? { background: color, borderColor: color, color: "#fff" }
+                ? imageUrl ? { background: "#fff", borderColor: color } : { background: color, borderColor: color, color: "#fff" }
                 : emptyStyle === "dashed"
                   ? { background: "#fff", borderStyle: "dashed", borderWidth: 1.5, borderColor: "var(--ink-muted)", color: `${color}88` }
                   : { borderColor: `${color}55`, color: `${color}88` }),
               ...(milestone ? { outline: `2px solid ${color}`, outlineOffset: 2 } : {}),
             }}
           >
-            {filled && <StampIcon style={style} className="h-[60%] w-[60%]" />}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {filled && (imageUrl ? <img src={imageUrl} alt="" className="h-[78%] w-[78%] rounded-full object-contain" /> : <StampIcon style={style} className="h-[60%] w-[60%]" />)}
           </span>
         );
       })}

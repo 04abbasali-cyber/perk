@@ -8,8 +8,8 @@ type Props = {
   /** Stamps shown as collected. Defaults to the welcome stamps, i.e. a brand-new card. */
   stamps?: number;
   member?: string;
+  /** Overrides the design's own logo / photo (e.g. a local preview). */
   logoUrl?: string | null;
-  /** Photo behind the stamps. */
   coverUrl?: string | null;
   /** 1-based positions that bank a bonus reward. */
   milestones?: number[];
@@ -27,6 +27,8 @@ type Props = {
  */
 export function CardPreview({ design, stamps, member = "Maya", logoUrl, coverUrl, milestones, justStamped = null, compact = false, className = "" }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  logoUrl = logoUrl === undefined ? design.logoUrl : logoUrl;
+  coverUrl = coverUrl === undefined ? design.coverUrl : coverUrl;
   const total = Math.max(1, design.stampsRequired);
   const have = Math.min(stamps ?? design.welcomeStamps, total);
   const fg = readableOn(design.brandColor);
@@ -43,6 +45,8 @@ export function CardPreview({ design, stamps, member = "Maya", logoUrl, coverUrl
     total,
     milestones,
     coverHref: coverUrl,
+    photoMood: design.photoMood,
+    stampImageHref: design.stampImageUrl,
     animateIndex: justStamped,
     idPrefix: `cp${uid}`,
   });

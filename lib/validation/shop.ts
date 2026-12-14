@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isValidSlug } from "@/lib/slug";
-import { CARD_PATTERNS, STAMP_LOOKS, STAMP_STYLES } from "@/lib/db/schema";
+import { CARD_PATTERNS, PHOTO_MOODS, STAMP_LOOKS, STAMP_STYLES } from "@/lib/db/schema";
 import { parseCoordinates } from "@/lib/wallet/nearby";
 
 export const MAX_BONUS_TIERS = 3;
@@ -13,6 +13,23 @@ const stampColorField = z
   .optional()
   .transform((v) => (v && v.trim() ? v.trim().toLowerCase() : null))
   .refine((v) => v === null || /^#[0-9a-f]{6}$/.test(v), "Pick a stamp colour");
+
+/**
+ * An uploaded image's URL from a form. Missing leaves it as it is; blank removes it. The server
+ * actions also check it points at our own storage (lib/storage/logos.ts checkImageUrls).
+ */
+const imageUrlField = z
+  .string()
+  .optional()
+  .transform((v) => (v === undefined ? undefined : v.trim() || null))
+  .refine((v) => v == null || (v.length <= 500 && /^https?:\/\//.test(v)), "That image link isn't valid");
+
+const IMAGE_FIELDS = {
+  logoUrl: imageUrlField,
+  coverUrl: imageUrlField,
+  stampImageUrl: imageUrlField,
+  photoMood: z.enum(PHOTO_MOODS).default("natural"),
+};
 
 const bonusTier = z.object({ stamps: z.coerce.number().int().min(1), reward: rewardLabel });
 
@@ -40,7 +57,7 @@ export const shopSettingsSchema = z
     pattern: z.enum(CARD_PATTERNS).default("none"),
     stampLook: z.enum(STAMP_LOOKS).default("classic"),
     stampColor: stampColorField,
-    removeCover: z.string().optional().transform((v) => v === "1"),
+    ...IMAGE_FIELDS,
     stampMode: z.enum(["barista", "customer"]),
     customerScanCooldownMin: z.coerce.number().int().min(1).max(1440),
     welcomeStamps: z.coerce.number().int().min(0).max(5).optional(),
@@ -59,7 +76,7 @@ export const shopSettingsSchema = z
       seen.add(t.stamps);
     }
   })
-  .transform(({ coordinates, nearbyText, removeCover, ...v }) => {
+  .transform(({ coordinates, nearbyText, ...v }) => {
     const at = parseCoordinates(coordinates);
     return {
       ...v,
@@ -67,7 +84,6 @@ export const shopSettingsSchema = z
       latitude: at?.latitude ?? null,
       longitude: at?.longitude ?? null,
       nearbyText: nearbyText || null,
-      ...(removeCover ? { coverUrl: null } : {}),
     };
   });
 
@@ -81,6 +97,7 @@ export const onboardingSchema = z
     pattern: z.enum(CARD_PATTERNS).default("none"),
     stampLook: z.enum(STAMP_LOOKS).default("classic"),
     stampColor: stampColorField,
+    ...IMAGE_FIELDS,
     welcomeStamps: z.coerce.number().int().min(0).max(5).default(2),
     stampMode: z.enum(["barista", "customer"]),
     customerScanCooldownMin: z.coerce.number().int().min(1).max(1440).default(15),
@@ -116,7 +133,7 @@ export function formToObject(formData: FormData, keys: string[]): Record<string,
 }
 
 export const ONBOARDING_KEYS = ["name", "brandColor", "stampsRequired", "rewardText", "stampMode", "customerScanCooldownMin"];
-const LOOK_KEYS = ["stampStyle", "pattern", "stampLook", "stampColor"];
-export const SETTINGS_KEYS = [...ONBOARDING_KEYS, ...LOOK_KEYS, "removeCover", "rewardTiers", "welcomeStamps", "nearbyAlerts", "coordinates", "nearbyText"];
+const LOOK_KEYS = ["stampStyle", "pattern", "stampLook", "stampColor", "logoUrl", "coverUrl", "stampImageUrl", "photoMood"];
+export const SETTINGS_KEYS = [...ONBOARDING_KEYS, ...LOOK_KEYS, "rewardTiers", "welcomeStamps", "nearbyAlerts", "coordinates", "nearbyText"];
 /** Fields the /start flow and onboarding post. */
 export const SETUP_KEYS = [...ONBOARDING_KEYS, ...LOOK_KEYS, "welcomeStamps", "slug"];

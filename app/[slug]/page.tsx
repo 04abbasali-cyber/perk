@@ -61,7 +61,7 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
         </div>
 
         <div className="mt-[22px] rounded-2xl bg-white/[0.97] px-5 pb-4 pt-5 text-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.6)]">
-          <StampGrid stamps={stamps} total={shop.stampsRequired} color={shop.brandColor} style={shop.stampStyle} milestones={bonusStampPositions(shop)} emptyStyle="dashed" className="justify-items-center gap-x-2.5 gap-y-3.5" />
+          <StampGrid stamps={stamps} total={shop.stampsRequired} color={shop.brandColor} style={shop.stampStyle} imageUrl={shop.stampImageUrl} milestones={bonusStampPositions(shop)} emptyStyle="dashed" className="justify-items-center gap-x-2.5 gap-y-3.5" />
           <p className="mt-4 border-t border-line pt-3.5 text-center text-[12.5px] leading-[1.45] text-ink-muted">{statusLine(stamps, existing?.pendingRewards ?? [], tiers)}</p>
         </div>
       </section>

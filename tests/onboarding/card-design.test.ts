@@ -58,8 +58,11 @@ describe("card design", () => {
     expect(ok).toMatchObject({ pattern: "gingham", stampLook: "inked", stampColor: null });
     expect(onboardingSchema.safeParse({ ...base, pattern: "plaid" }).success).toBe(false);
     expect(onboardingSchema.safeParse({ ...base, stampColor: "red" }).success).toBe(false);
-    const settings = shopSettingsSchema.parse({ ...base, customerScanCooldownMin: "15", stampColor: "#D49A2A", removeCover: "1" });
-    expect(settings).toMatchObject({ stampColor: "#d49a2a", coverUrl: null, pattern: "none" });
-    expect(shopSettingsSchema.parse({ ...base, customerScanCooldownMin: "15" })).not.toHaveProperty("coverUrl");
+    const settings = shopSettingsSchema.parse({ ...base, customerScanCooldownMin: "15", stampColor: "#D49A2A", coverUrl: "", photoMood: "moody" });
+    expect(settings).toMatchObject({ stampColor: "#d49a2a", coverUrl: null, pattern: "none", photoMood: "moody" });
+    // Not posted at all: left as it is.
+    expect(shopSettingsSchema.parse({ ...base, customerScanCooldownMin: "15" }).coverUrl).toBeUndefined();
+    expect(onboardingSchema.safeParse({ ...base, stampImageUrl: "javascript:alert(1)" }).success).toBe(false);
+    expect(onboardingSchema.safeParse({ ...base, photoMood: "neon" }).success).toBe(false);
   });
 });

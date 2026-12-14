@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CARD_PATTERNS, STAMP_LOOKS, STAMP_STYLES, type CardPattern, type StampLook, type StampStyle } from "@/lib/db/schema";
+import { CARD_PATTERNS, PHOTO_MOODS, STAMP_LOOKS, STAMP_STYLES, type CardPattern, type PhotoMood, type StampLook, type StampStyle } from "@/lib/db/schema";
 
 /**
  * Everything that decides how a café's stamp card looks and works, in one shape. Shared by the
@@ -14,10 +14,21 @@ export type CardDesign = {
   stampLook: StampLook;
   /** Stamp ink; null means "pick one that reads". */
   stampColor: string | null;
+  /** Uploaded images (public URLs). Null means none. */
+  logoUrl: string | null;
+  /** Photo behind the stamps; replaces the pattern. */
+  coverUrl: string | null;
+  photoMood: PhotoMood;
+  /** An image used as the stamp; replaces the stamp icon. */
+  stampImageUrl: string | null;
   stampsRequired: number;
   rewardText: string;
   welcomeStamps: number;
 };
+
+/** The uploaded-image parts of a design. Looks and presets leave them alone. */
+export type DesignImages = Pick<CardDesign, "logoUrl" | "coverUrl" | "photoMood" | "stampImageUrl">;
+export const NO_IMAGES: DesignImages = { logoUrl: null, coverUrl: null, photoMood: "natural", stampImageUrl: null };
 
 /** The parts of a design that are purely visual: what a "look" sets. */
 export type CardLook = Pick<CardDesign, "brandColor" | "stampStyle" | "pattern" | "stampLook" | "stampColor">;
@@ -29,6 +40,7 @@ export const DEFAULT_DESIGN: CardDesign = {
   pattern: "beans",
   stampLook: "classic",
   stampColor: null,
+  ...NO_IMAGES,
   stampsRequired: 10,
   rewardText: "Any drink, on us",
   welcomeStamps: 2,
@@ -60,6 +72,12 @@ export const INKS: { name: string; hex: string }[] = [
 
 export const PATTERN_LABELS: Record<CardPattern, string> = {
   none: "Plain", dots: "Polka", stripes: "Awning", gingham: "Gingham", waves: "Waves", terrazzo: "Terrazzo", beans: "Beans", confetti: "Confetti",
+};
+
+export const PHOTO_MOOD_LABELS: Record<PhotoMood, { name: string; hint: string }> = {
+  natural: { name: "Natural", hint: "As you took it" },
+  tinted: { name: "Tinted", hint: "Washed in your colour" },
+  moody: { name: "Moody", hint: "Darker, stamps pop" },
 };
 
 export const STAMP_LOOK_LABELS: Record<StampLook, { name: string; hint: string }> = {
@@ -94,7 +112,7 @@ export function sameLook(a: CardLook, b: CardLook): boolean {
 export const REWARD_IDEAS = ["Any drink, on us", "A free coffee", "A pastry of your choice", "Any drink, any size"];
 
 /** Example cafés shown in the landing-page carousel. `?style=<key>` on /start starts from one. */
-export const PRESETS: Record<string, CardDesign & { initials: string; member: string; demoStamps: number }> = {
+export const PRESETS: Record<string, Omit<CardDesign, keyof DesignImages> & { initials: string; member: string; demoStamps: number }> = {
   maple: { name: "Maple & Bean", initials: "M&B", brandColor: "#3e2a20", stampStyle: "cup", pattern: "beans", stampLook: "classic", stampColor: null, stampsRequired: 10, rewardText: "Any drink, on us", welcomeStamps: 2, member: "Maya", demoStamps: 6 },
   moss: { name: "Moss Matcha", initials: "MM", brandColor: "#3f5a2f", stampStyle: "leaf", pattern: "waves", stampLook: "floating", stampColor: "#f7f2e9", stampsRequired: 8, rewardText: "A free matcha latte", welcomeStamps: 1, member: "Jordan", demoStamps: 3 },
   petit: { name: "Petit Four", initials: "P4", brandColor: "#a84b5c", stampStyle: "croissant", pattern: "gingham", stampLook: "inked", stampColor: null, stampsRequired: 10, rewardText: "A pastry of your choice", welcomeStamps: 2, member: "Ahmed", demoStamps: 8 },
@@ -106,7 +124,7 @@ export const PRESETS: Record<string, CardDesign & { initials: string; member: st
 export function presetDesign(key: string | undefined | null): CardDesign | null {
   const p = key ? PRESETS[key] : undefined;
   if (!p) return null;
-  return { name: "", brandColor: p.brandColor, stampStyle: p.stampStyle, pattern: p.pattern, stampLook: p.stampLook, stampColor: p.stampColor, stampsRequired: p.stampsRequired, rewardText: p.rewardText, welcomeStamps: p.welcomeStamps };
+  return { name: "", brandColor: p.brandColor, stampStyle: p.stampStyle, pattern: p.pattern, stampLook: p.stampLook, stampColor: p.stampColor, ...NO_IMAGES, stampsRequired: p.stampsRequired, rewardText: p.rewardText, welcomeStamps: p.welcomeStamps };
 }
 
 /** "Maple & Bean" → "M&B", "Harbour Tea Co." → "HT", "Blue" → "B". */
@@ -124,6 +142,10 @@ export const cardDesignSchema = z.object({
   pattern: z.enum(CARD_PATTERNS),
   stampLook: z.enum(STAMP_LOOKS),
   stampColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),
+  logoUrl: z.string().url().nullable(),
+  coverUrl: z.string().url().nullable(),
+  photoMood: z.enum(PHOTO_MOODS),
+  stampImageUrl: z.string().url().nullable(),
   stampsRequired: z.coerce.number().int().min(3, "At least 3 stamps").max(30, "At most 30 stamps"),
   rewardText: z.string().trim().min(2, "Describe the reward").max(80, "Keep it under 80 characters"),
   welcomeStamps: z.coerce.number().int().min(0).max(5),

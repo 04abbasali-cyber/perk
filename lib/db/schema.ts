@@ -24,6 +24,10 @@ export type CardPattern = (typeof CARD_PATTERNS)[number];
 export const STAMP_LOOKS = ["classic", "inked", "floating"] as const;
 export type StampLook = (typeof STAMP_LOOKS)[number];
 
+/** How a card photo is treated: as shot, washed in the card colour, or darkened so stamps pop. */
+export const PHOTO_MOODS = ["natural", "tinted", "moody"] as const;
+export type PhotoMood = (typeof PHOTO_MOODS)[number];
+
 export const shops = pgTable("shops", {
   id: uuid("id").primaryKey().defaultRandom(),
   slug: text("slug").notNull().unique(),
@@ -40,6 +44,9 @@ export const shops = pgTable("shops", {
   stampColor: text("stamp_color"),
   /** Optional photo behind the stamps (wallet strip / Google hero). Replaces the pattern. */
   coverUrl: text("cover_url"),
+  photoMood: text("photo_mood", { enum: PHOTO_MOODS }).notNull().default("natural"),
+  /** Optional image used as the stamp (a logo or anything round-ish). Overrides stampStyle. */
+  stampImageUrl: text("stamp_image_url"),
   stampMode: text("stamp_mode", { enum: STAMP_MODES }).notNull().default("barista"),
   customerScanCooldownMin: integer("customer_scan_cooldown_min").notNull().default(15),
   /** Stamps a brand-new card starts with (head start makes people far likelier to finish). */
@@ -73,6 +80,10 @@ export type ShopDraftData = {
   pattern?: CardPattern;
   stampLook?: StampLook;
   stampColor?: string | null;
+  logoUrl?: string | null;
+  coverUrl?: string | null;
+  photoMood?: PhotoMood;
+  stampImageUrl?: string | null;
   stampsRequired: number;
   rewardText: string;
   welcomeStamps: number;

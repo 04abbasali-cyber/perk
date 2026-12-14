@@ -43,6 +43,13 @@
       "when": 1797271700071,
       "tag": "0005_card_looks",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797274205471,
+      "tag": "0006_design_images",
+      "breakpoints": true
     }
   ]
 }

@@ -28,3 +28,6 @@ certs/
 npm-debug.log*
 .vercel
 .env*
+
+# local image uploads (dev without Supabase)
+/public/dev-uploads

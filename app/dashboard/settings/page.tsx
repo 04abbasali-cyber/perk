@@ -23,7 +23,7 @@ export default async function SettingsPage() {
         <p className="mt-1 text-sm text-ink-muted">Fixed once created. It&rsquo;s printed on your posters.</p>
       </Card>
 
-      <SettingsForm shop={{ name: shop.name, brandColor: shop.brandColor, stampsRequired: shop.stampsRequired, rewardText: shop.rewardText, rewardTiers: shop.rewardTiers, stampStyle: shop.stampStyle, pattern: shop.pattern, stampLook: shop.stampLook, stampColor: shop.stampColor, coverUrl: shop.coverUrl, welcomeStamps: shop.welcomeStamps, stampMode: shop.stampMode, customerScanCooldownMin: shop.customerScanCooldownMin, logoUrl: shop.logoUrl, nearbyAlerts: shop.nearbyAlerts, coordinates: shop.latitude != null && shop.longitude != null ? `${shop.latitude}, ${shop.longitude}` : "", nearbyText: shop.nearbyText ?? "" }} />
+      <SettingsForm shop={{ name: shop.name, brandColor: shop.brandColor, stampsRequired: shop.stampsRequired, rewardText: shop.rewardText, rewardTiers: shop.rewardTiers, stampStyle: shop.stampStyle, pattern: shop.pattern, stampLook: shop.stampLook, stampColor: shop.stampColor, coverUrl: shop.coverUrl, photoMood: shop.photoMood, stampImageUrl: shop.stampImageUrl, welcomeStamps: shop.welcomeStamps, stampMode: shop.stampMode, customerScanCooldownMin: shop.customerScanCooldownMin, logoUrl: shop.logoUrl, nearbyAlerts: shop.nearbyAlerts, coordinates: shop.latitude != null && shop.longitude != null ? `${shop.latitude}, ${shop.longitude}` : "", nearbyText: shop.nearbyText ?? "" }} />
 
       <Card className="space-y-4">
         <CardTitle>Staff access</CardTitle>

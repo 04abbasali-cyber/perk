@@ -27,7 +27,7 @@ export function scheduleWalletUpdate(shop: Shop, card: Card): void {
 }
 
 /** Shop settings the pass itself renders. Changing any of them makes every issued pass stale. */
-const PASS_FIELDS = ["name", "logoUrl", "brandColor", "stampsRequired", "rewardText", "rewardTiers", "stampStyle", "pattern", "stampLook", "stampColor", "coverUrl", "nearbyAlerts", "latitude", "longitude", "nearbyText"] as const;
+const PASS_FIELDS = ["name", "logoUrl", "brandColor", "stampsRequired", "rewardText", "rewardTiers", "stampStyle", "pattern", "stampLook", "stampColor", "coverUrl", "photoMood", "stampImageUrl", "nearbyAlerts", "latitude", "longitude", "nearbyText"] as const;
 
 /** True when a settings save changed something a customer would see on their pass. */
 export function passContentChanged(before: Shop, after: Shop): boolean {

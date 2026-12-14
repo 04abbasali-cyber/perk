@@ -14,7 +14,7 @@ import { checkRateLimit } from "@/lib/security/rate-limit";
 import { clientIp } from "@/lib/staff/auth";
 import { isValidSlug } from "@/lib/slug";
 import { fieldErrors, formToObject, onboardingSchema, SETUP_KEYS, type FieldErrors } from "@/lib/validation/shop";
-import { isStorageConfigured, uploadLogo } from "@/lib/storage/logos";
+import { checkImageUrls } from "@/lib/storage/logos";
 import { track } from "@/lib/analytics";
 
 export type SlugCheck = { ok: boolean; message?: string };
@@ -39,6 +39,8 @@ export async function saveDraftAndSendLink(_prev: FlowState, formData: FormData)
   const email = z.string().email().safeParse(String(formData.get("email") ?? "").trim().toLowerCase());
   if (!email.success) return { errors: { email: "Enter a valid email address." } };
   if (await isSlugTaken(db, parsed.data.slug)) return { errors: { slug: "That link was just taken. Pick another." } };
+  const bad = checkImageUrls(parsed.data);
+  if (bad) return { errors: { [bad]: "That image didn't upload properly. Try adding it again." } };
 
   const rl = await checkRateLimit(db, `draft:${await clientIp()}`, 10, 60 * 60_000);
   if (!rl.allowed) return { errors: { email: "Too many tries from this network. Wait a bit and try again." } };
@@ -48,10 +50,10 @@ export async function saveDraftAndSendLink(_prev: FlowState, formData: FormData)
     if (isDomainError(e)) return { errors: { email: e.message } };
     throw e;
   }
-  const { name, brandColor, stampStyle, pattern, stampLook, stampColor, stampsRequired, rewardText, welcomeStamps, slug, stampMode } = parsed.data;
-  await saveDraft(db, email.data, { name, brandColor, stampStyle, pattern, stampLook, stampColor, stampsRequired, rewardText, welcomeStamps, slug, stampMode });
+  const { name, brandColor, stampStyle, pattern, stampLook, stampColor, logoUrl, coverUrl, photoMood, stampImageUrl, stampsRequired, rewardText, welcomeStamps, slug, stampMode } = parsed.data;
+  await saveDraft(db, email.data, { name, brandColor, stampStyle, pattern, stampLook, stampColor, logoUrl: logoUrl ?? null, coverUrl: coverUrl ?? null, photoMood, stampImageUrl: stampImageUrl ?? null, stampsRequired, rewardText, welcomeStamps, slug, stampMode });
   await signIn("resend", { email: email.data, redirectTo: "/onboarding", redirect: false });
-  track("design_saved", { stamps: stampsRequired, style: stampStyle, pattern, look: stampLook }, { shopSlug: slug, distinctId: email.data });
+  track("design_saved", { stamps: stampsRequired, style: stampStyle, pattern, look: stampLook, has_logo: !!logoUrl, has_photo: !!coverUrl, own_stamp: !!stampImageUrl }, { shopSlug: slug, distinctId: email.data });
   return { sentTo: email.data };
 }
 
@@ -66,19 +68,11 @@ export async function createShopFromFlow(_prev: FlowState, formData: FormData): 
   const parsed = onboardingSchema.safeParse(values);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
-  let logoUrl: string | undefined;
-  const logo = formData.get("logo");
-  if (logo instanceof File && logo.size > 0) {
-    if (!isStorageConfigured()) return { errors: { logo: "Logo uploads aren't switched on yet. Skip it for now; you can add one in Settings." } };
-    try {
-      logoUrl = await uploadLogo(parsed.data.slug, logo);
-    } catch (e) {
-      return { errors: { logo: e instanceof Error ? e.message : "Upload failed" } };
-    }
-  }
+  const bad = checkImageUrls(parsed.data);
+  if (bad) return { errors: { [bad]: "That image didn't upload properly. Try adding it again." } };
   try {
-    await createShopForOwner(db, email, { ...parsed.data, ...(logoUrl ? { logoUrl } : {}) });
-    track("shop_created", { has_logo: !!logoUrl, stamps: parsed.data.stampsRequired }, { shopSlug: parsed.data.slug, distinctId: email });
+    await createShopForOwner(db, email, parsed.data);
+    track("shop_created", { has_logo: !!parsed.data.logoUrl, has_photo: !!parsed.data.coverUrl, stamps: parsed.data.stampsRequired }, { shopSlug: parsed.data.slug, distinctId: email });
   } catch (e) {
     if (isDomainError(e)) return { errors: { slug: e.message } };
     throw e;

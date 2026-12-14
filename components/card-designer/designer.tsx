@@ -1,13 +1,15 @@
 "use client";
 
-import { useId, useMemo, useState, type ReactNode } from "react";
-import { CARD_PATTERNS, STAMP_LOOKS, STAMP_STYLES, type StampStyle } from "@/lib/db/schema";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { CARD_PATTERNS, PHOTO_MOODS, STAMP_LOOKS, STAMP_STYLES, type StampStyle } from "@/lib/db/schema";
 import { STAMP_STYLE_LABELS } from "@/lib/stamp-icons";
-import { INKS, LOOKS, PATTERN_LABELS, REWARD_IDEAS, STAMP_LOOK_LABELS, SWATCHES, lookOf, sameLook, type CardDesign, type CardLook } from "@/lib/card-design";
+import { INKS, LOOKS, PATTERN_LABELS, PHOTO_MOOD_LABELS, REWARD_IDEAS, initialsFor, STAMP_LOOK_LABELS, SWATCHES, lookOf, sameLook, type CardDesign, type CardLook } from "@/lib/card-design";
 import { renderCardArtSvg, renderPatternSwatchSvg, resolveStampInk, stampSurface } from "@/lib/card-art";
-import { contrastRatio, readableOn } from "@/lib/color";
+import { contrastRatio, readableOn, shadeHex } from "@/lib/color";
+import { logoColour } from "@/lib/client-image";
 import { StampIcon } from "@/components/stamp-grid";
 import { CardPreview } from "./card-preview";
+import { PillButton, Spinner, useImageUpload } from "./image-upload";
 
 export type DesignErrors = Partial<Record<keyof CardDesign, string>>;
 
@@ -19,11 +21,6 @@ type Props = {
   showName?: boolean;
   minStamps?: number;
   maxStamps?: number;
-  logoUrl?: string | null;
-  /** Photo behind the stamps (saved, or a local preview of one about to be uploaded). */
-  coverUrl?: string | null;
-  /** Photo upload control, shown under the pattern picker. Without it, a short note says photos come later. */
-  photoSlot?: ReactNode;
   /** 1-based positions that bank a bonus reward. */
   milestones?: number[];
   /** Post the design with the surrounding form as hidden inputs. */
@@ -43,7 +40,7 @@ function pick<T>(list: readonly T[]): T {
  * photo, stamp icon, stamp style and ink. Then the reward. A live wallet-pass preview you can stamp
  * sits alongside. One component for /start, onboarding and settings.
  */
-export function CardDesigner({ value, onChange, errors = {}, showName = true, minStamps = 3, maxStamps = 30, logoUrl, coverUrl, photoSlot, milestones, hiddenInputs = false, children }: Props) {
+export function CardDesigner({ value, onChange, errors = {}, showName = true, minStamps = 3, maxStamps = 30, milestones, hiddenInputs = false, children }: Props) {
   const id = useId();
   const uid = id.replace(/[^a-zA-Z0-9]/g, "");
   const set = <K extends keyof CardDesign>(k: K, v: CardDesign[K]) => {
@@ -52,6 +49,23 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
     onChange(next);
   };
   const setLook = (look: CardLook) => onChange({ ...value, ...look });
+
+  // Uploads finish after the owner may have changed other things, so apply them to the latest design.
+  const latest = useRef(value);
+  useEffect(() => { latest.current = value; });
+  const patch = (p: Partial<CardDesign>) => onChange({ ...latest.current, ...p });
+  // Switching to a pattern or an icon keeps the uploaded image one tap away.
+  const [lastCover, setLastCover] = useState(value.coverUrl);
+  const [lastStamp, setLastStamp] = useState(value.stampImageUrl !== value.logoUrl ? value.stampImageUrl : null);
+  const [logoHue, setLogoHue] = useState<string | null>(null);
+  const logoUp = useImageUpload("logo", async (url, file) => {
+    patch({ logoUrl: url });
+    setLogoHue(await logoColour(file, (h) => contrastRatio(h, "#ffffff") >= 4.5, (h) => shadeHex(h, -0.12)));
+  });
+  const coverUp = useImageUpload("cover", (url) => { setLastCover(url); patch({ coverUrl: url }); });
+  const stampUp = useImageUpload("stamp", (url) => { setLastStamp(url); patch({ stampImageUrl: url }); });
+  const usingLogoStamp = !!value.stampImageUrl && value.stampImageUrl === value.logoUrl;
+  const usingOwnStamp = !!value.stampImageUrl && !usingLogoStamp;
   const [demo, setDemo] = useState<number | null>(null);
   const shown = demo ?? value.welcomeStamps;
   const [landed, setLanded] = useState<number | null>(null);
@@ -82,9 +96,9 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
     [uid],
   );
   const looksArt = useMemo(
-    () => Object.fromEntries(STAMP_LOOKS.map((sl) => [sl, renderCardArtSvg({ ...current, stampLook: sl, stamps: 2, total: 3, width: 180, height: 70, idPrefix: `sl${uid}${sl}` })])),
+    () => Object.fromEntries(STAMP_LOOKS.map((sl) => [sl, renderCardArtSvg({ ...current, stampLook: sl, stamps: 2, total: 3, width: 180, height: 70, coverHref: value.coverUrl, photoMood: value.photoMood, stampImageHref: value.stampImageUrl, idPrefix: `sl${uid}${sl}` })])),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [uid, current.brandColor, current.pattern, current.stampStyle, current.stampColor],
+    [uid, current.brandColor, current.pattern, current.stampStyle, current.stampColor, value.coverUrl, value.photoMood, value.stampImageUrl],
   );
 
   return (
@@ -135,6 +149,25 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
             <p className="text-sm text-ink-muted">Every choice shows on the card straight away.</p>
           </div>
 
+          <Section label="Logo" error={logoUp.error ?? undefined}>
+            <div className="flex items-center gap-4">
+              <span className="grid h-16 w-16 flex-none place-items-center overflow-hidden rounded-2xl border border-line bg-white font-heading text-lg text-ink-soft">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {value.logoUrl ? <img src={value.logoUrl} alt="Your logo" className="h-full w-full object-contain p-1.5" /> : initialsFor(value.name) || "☕"}
+              </span>
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap gap-2">
+                  <PillButton onClick={logoUp.open} disabled={logoUp.busy}>
+                    {logoUp.busy ? <><Spinner /> Uploading…</> : value.logoUrl ? "Change logo" : "Upload your logo"}
+                  </PillButton>
+                  {value.logoUrl && !logoUp.busy && <PillButton tone="quiet" onClick={() => patch({ logoUrl: null, ...(usingLogoStamp ? { stampImageUrl: null } : {}) })}>Remove</PillButton>}
+                </div>
+                <p className="text-sm text-ink-muted">{value.logoUrl ? "Shown at the top of every card." : "Square PNG or SVG works best. Without one, your initials go on the card."}</p>
+              </div>
+            </div>
+            {logoUp.field}
+          </Section>
+
           <Section label="Card colour" error={errors.brandColor}>
             <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Card colour">
               {SWATCHES.map((s) => {
@@ -153,22 +186,50 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
                   />
                 );
               })}
-              <ColourWell value={value.brandColor} on={custom} onChange={(hex) => set("brandColor", hex)} label="Your own colour" />
+              <ColourWell value={value.brandColor} on={custom && value.brandColor.toLowerCase() !== logoHue} onChange={(hex) => set("brandColor", hex)} label="Your own colour" />
+              {logoHue && !SWATCHES.some((s) => s.hex === logoHue) && (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={value.brandColor.toLowerCase() === logoHue}
+                  onClick={() => set("brandColor", logoHue)}
+                  className={`inline-flex h-9 items-center gap-2 rounded-full border pl-1 pr-3.5 text-sm font-medium transition-colors ${value.brandColor.toLowerCase() === logoHue ? "border-accent bg-accent-soft text-accent" : "border-line bg-paper text-ink-soft hover:border-ink-muted"}`}
+                >
+                  <span className="h-7 w-7 rounded-full" style={{ background: logoHue }} />
+                  Match my logo
+                </button>
+              )}
             </div>
             {lowContrast && <p className="text-sm text-brick">That colour makes the text hard to read. Try a deeper shade.</p>}
           </Section>
 
           <Section label="Background">
-            <div className={`flex flex-wrap gap-2.5 ${coverUrl ? "opacity-50" : ""}`} role="radiogroup" aria-label="Background pattern">
+            <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Background">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!!value.coverUrl}
+                onClick={() => (lastCover && !value.coverUrl ? patch({ coverUrl: lastCover }) : coverUp.open())}
+                disabled={coverUp.busy}
+                className="group flex w-16 flex-col items-center gap-1 text-[11px] font-medium"
+              >
+                <span
+                  className={`grid h-12 w-16 place-items-center overflow-hidden rounded-xl bg-cover bg-center transition-transform group-hover:scale-105 ${value.coverUrl ? "ring-2 ring-ink ring-offset-2 ring-offset-cream" : lastCover ? "ring-1 ring-line" : "border border-dashed border-ink-muted bg-paper text-ink-soft"}`}
+                  style={lastCover ? { backgroundImage: `url("${lastCover}")` } : undefined}
+                >
+                  {coverUp.busy ? <Spinner className="h-5 w-5 text-ink" /> : !lastCover && <CameraIcon />}
+                </span>
+                <span className={value.coverUrl ? "text-ink" : "text-ink-muted group-hover:text-ink"}>{lastCover ? "Your photo" : "Add photo"}</span>
+              </button>
               {CARD_PATTERNS.map((p) => {
-                const on = value.pattern === p && !coverUrl;
+                const on = value.pattern === p && !value.coverUrl;
                 return (
                   <button
                     key={p}
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    onClick={() => set("pattern", p)}
+                    onClick={() => patch({ pattern: p, coverUrl: null })}
                     className="group flex w-16 flex-col items-center gap-1 text-[11px] font-medium"
                   >
                     <span
@@ -180,13 +241,64 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
                 );
               })}
             </div>
-            {photoSlot ?? <p className="text-sm text-ink-muted">Want a photo of your café or your best latte instead? Add one in Settings once you&rsquo;re set up.</p>}
+            {coverUp.field}
+            {coverUp.error && <p className="text-sm text-danger">{coverUp.error}</p>}
+            {value.coverUrl ? (
+              <div className="space-y-2.5 rounded-2xl border border-line bg-paper p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-ink">Photo mood</p>
+                  <div className="flex gap-1">
+                    <PillButton tone="quiet" onClick={coverUp.open} disabled={coverUp.busy}>Change photo</PillButton>
+                    <PillButton tone="quiet" onClick={() => { setLastCover(null); patch({ coverUrl: null }); }}>Remove</PillButton>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Photo mood">
+                  {PHOTO_MOODS.map((m) => {
+                    const on = value.photoMood === m;
+                    return (
+                      <button key={m} type="button" role="radio" aria-checked={on} onClick={() => set("photoMood", m)} className={`rounded-xl border px-3 py-2 text-left transition-colors ${on ? "border-accent bg-accent-soft" : "border-line bg-cream/60 hover:border-ink-muted"}`}>
+                        <span className={`block text-sm font-semibold ${on ? "text-accent" : "text-ink"}`}>{PHOTO_MOOD_LABELS[m].name}</span>
+                        <span className="block text-[11px] leading-snug text-ink-muted">{PHOTO_MOOD_LABELS[m].hint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-ink-muted">Tip: the Bold stamp style puts stamps right on the photo.</p>
+              </div>
+            ) : (
+              <p className="text-sm text-ink-muted">Your storefront, a latte, your pastry case: a photo makes the card feel like yours.</p>
+            )}
           </Section>
 
           <Section label="Stamp">
             <div className="grid grid-cols-6 gap-2 @md:grid-cols-9" role="radiogroup" aria-label="Stamp icon">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={usingOwnStamp}
+                aria-label={lastStamp ? "Your own stamp" : "Upload your own stamp"}
+                title={lastStamp ? "Your own stamp" : "Upload your own stamp"}
+                onClick={() => (lastStamp && !usingOwnStamp ? patch({ stampImageUrl: lastStamp }) : stampUp.open())}
+                disabled={stampUp.busy}
+                className={`grid aspect-square place-items-center rounded-xl border transition-colors ${usingOwnStamp ? "border-accent bg-accent-soft" : lastStamp ? "border-line bg-paper hover:border-ink-muted" : "border-dashed border-ink-muted bg-paper text-ink-soft hover:text-ink"}`}
+              >
+                {stampUp.busy ? <Spinner className="h-5 w-5" /> : lastStamp ? <StampImage src={lastStamp} /> : <span className="text-[10px] font-semibold leading-tight">+<br />Yours</span>}
+              </button>
+              {value.logoUrl && (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={usingLogoStamp}
+                  aria-label="Use my logo as the stamp"
+                  title="Use my logo as the stamp"
+                  onClick={() => patch({ stampImageUrl: value.logoUrl })}
+                  className={`grid aspect-square place-items-center rounded-xl border transition-colors ${usingLogoStamp ? "border-accent bg-accent-soft" : "border-line bg-paper hover:border-ink-muted"}`}
+                >
+                  <StampImage src={value.logoUrl} />
+                </button>
+              )}
               {STAMP_STYLES.map((s: StampStyle) => {
-                const on = value.stampStyle === s;
+                const on = !value.stampImageUrl && value.stampStyle === s;
                 return (
                   <button
                     key={s}
@@ -195,7 +307,7 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
                     aria-checked={on}
                     aria-label={STAMP_STYLE_LABELS[s]}
                     title={STAMP_STYLE_LABELS[s]}
-                    onClick={() => set("stampStyle", s)}
+                    onClick={() => patch({ stampStyle: s, stampImageUrl: null })}
                     className={`grid aspect-square place-items-center rounded-xl border transition-colors ${on ? "border-accent bg-accent-soft" : "border-line bg-paper hover:border-ink-muted"}`}
                   >
                     <span className="grid h-8 w-8 place-items-center rounded-full" style={{ background: ink, color: readableOn(ink) }}>
@@ -205,6 +317,12 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
                 );
               })}
             </div>
+            {stampUp.field}
+            {stampUp.error && <p className="text-sm text-danger">{stampUp.error}</p>}
+            {usingOwnStamp
+              ? <p className="text-sm text-ink-muted">Your image goes in every stamp. <button type="button" onClick={stampUp.open} className="font-medium text-ink underline">Change it</button></p>
+              : usingLogoStamp ? <p className="text-sm text-ink-muted">Your logo goes in every stamp.</p>
+              : <p className="text-sm text-ink-muted">Pick an icon, or tap <span className="font-medium text-ink">+ Yours</span> to stamp with your own image{value.logoUrl ? " or your logo" : ""}.</p>}
           </Section>
 
           <Section label="Stamp style">
@@ -308,7 +426,7 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
 
       <div className="order-1 @3xl:order-2">
         <div className="@3xl:sticky @3xl:top-8">
-          <CardPreview design={value} stamps={shown} logoUrl={logoUrl} coverUrl={coverUrl} milestones={milestones} justStamped={landed} className="mx-auto max-w-[380px]" />
+          <CardPreview design={value} stamps={shown} milestones={milestones} justStamped={landed} className="mx-auto max-w-[380px]" />
           <div className="mx-auto mt-4 flex max-w-[380px] items-center justify-between gap-3 text-sm">
             <p className="text-ink-muted">{shown >= value.stampsRequired ? "Reward earned." : "How it looks in Apple and Google Wallet"}</p>
             <button type="button" onClick={tryStamp} className="flex-none rounded-full border border-line bg-paper px-4 py-2 font-medium text-ink hover:border-ink-muted">
@@ -326,6 +444,10 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
           <input type="hidden" name="pattern" value={value.pattern} />
           <input type="hidden" name="stampLook" value={value.stampLook} />
           <input type="hidden" name="stampColor" value={value.stampColor ?? ""} />
+          <input type="hidden" name="logoUrl" value={value.logoUrl ?? ""} />
+          <input type="hidden" name="coverUrl" value={value.coverUrl ?? ""} />
+          <input type="hidden" name="photoMood" value={value.photoMood} />
+          <input type="hidden" name="stampImageUrl" value={value.stampImageUrl ?? ""} />
           <input type="hidden" name="stampsRequired" value={value.stampsRequired} />
           <input type="hidden" name="rewardText" value={value.rewardText} />
           <input type="hidden" name="welcomeStamps" value={value.welcomeStamps} />
@@ -333,6 +455,24 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
       )}
     </div>
     </div>
+  );
+}
+
+function StampImage({ src }: { src: string }) {
+  return (
+    <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-white ring-1 ring-line">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" className="h-[82%] w-[82%] object-contain" />
+    </span>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 8h3l1.5-2h7L17 8h3v11H4z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </svg>
   );
 }
 

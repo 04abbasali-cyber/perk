@@ -5,7 +5,6 @@ import { useActionState, useEffect, useRef, useState, useSyncExternalStore, type
 import { CardDesigner } from "@/components/card-designer/designer";
 import { CardPreview } from "@/components/card-designer/card-preview";
 import { BrandLogo } from "@/components/brand-logo";
-import { LogoInput } from "@/components/logo-input";
 import { DEFAULT_DESIGN, type CardDesign } from "@/lib/card-design";
 import { slugify } from "@/lib/slug";
 import type { StampMode } from "@/lib/db/schema";
@@ -98,7 +97,7 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt }: Props) 
     lastErrors.current = state.errors;
     const k = Object.keys(state.errors);
     const t = setTimeout(() => {
-      if (k.some((x) => ["name", "brandColor", "stampStyle", "pattern", "stampLook", "stampColor", "stampsRequired", "rewardText", "welcomeStamps"].includes(x))) setStep(0);
+      if (k.some((x) => ["name", "brandColor", "stampStyle", "pattern", "stampLook", "stampColor", "logoUrl", "coverUrl", "photoMood", "stampImageUrl", "stampsRequired", "rewardText", "welcomeStamps"].includes(x))) setStep(0);
       else if (k.includes("slug") || k.includes("stampMode")) setStep(1);
     }, 0);
     return () => clearTimeout(t);
@@ -128,6 +127,10 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt }: Props) 
       <input type="hidden" name="pattern" value={design.pattern} />
       <input type="hidden" name="stampLook" value={design.stampLook} />
       <input type="hidden" name="stampColor" value={design.stampColor ?? ""} />
+      <input type="hidden" name="logoUrl" value={design.logoUrl ?? ""} />
+      <input type="hidden" name="coverUrl" value={design.coverUrl ?? ""} />
+      <input type="hidden" name="photoMood" value={design.photoMood} />
+      <input type="hidden" name="stampImageUrl" value={design.stampImageUrl ?? ""} />
       <input type="hidden" name="stampsRequired" value={design.stampsRequired} />
       <input type="hidden" name="rewardText" value={design.rewardText} />
       <input type="hidden" name="welcomeStamps" value={design.welcomeStamps} />
@@ -199,11 +202,6 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt }: Props) 
               {signedIn ? (
                 <form action={createAction} className="mt-8 space-y-6">
                   {hidden}
-                  <div className="space-y-2">
-                    <label htmlFor="logo" className="block text-sm font-semibold">Logo <span className="font-normal text-ink-muted">(optional)</span></label>
-                    <LogoInput />
-                    {errors.logo ? <p className="text-sm text-danger">{errors.logo}</p> : <p className="text-sm text-ink-muted">Square PNG or SVG. Without one, your initials go on the card.</p>}
-                  </div>
                   <SubmitRow back={() => go(1)} label="Create my card" pending={creating} />
                 </form>
               ) : (

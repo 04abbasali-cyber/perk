@@ -1,4 +1,4 @@
-import type { CardPattern, StampLook, StampStyle } from "@/lib/db/schema";
+import type { CardPattern, PhotoMood, StampLook, StampStyle } from "@/lib/db/schema";
 import { iconSvg } from "@/lib/stamp-icons";
 import { contrastRatio, readableOn } from "@/lib/color";
 
@@ -21,6 +21,10 @@ export type CardArtOptions = {
   milestones?: number[];
   /** Photo behind the stamps (URL in the browser, data URI for resvg). Replaces the pattern. */
   coverHref?: string | null;
+  /** How the photo is treated. Defaults to natural. */
+  photoMood?: PhotoMood;
+  /** An image to use as the stamp instead of the icon (URL in the browser, data URI for resvg). */
+  stampImageHref?: string | null;
   width?: number;
   height?: number;
   /** Index of a stamp that just landed (preview only): it plays the stamp animation. */
@@ -103,6 +107,15 @@ function patternLayer(pattern: CardPattern, fg: string, W: number, H: number, u:
   }
 }
 
+const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+/** Darkening/tint laid over a photo so stamps stay readable. */
+function photoOverlay(mood: PhotoMood, look: StampLook, brandColor: string, W: number, H: number): string {
+  if (mood === "tinted") return `<rect width="${W}" height="${H}" fill="${brandColor}" fill-opacity="0.58"/>`;
+  const dark = mood === "moody" ? (look === "floating" ? 0.52 : 0.4) : look === "floating" ? 0.3 : 0;
+  return dark ? `<rect width="${W}" height="${H}" fill="#000" fill-opacity="${dark}"/>` : "";
+}
+
 const INK_TILT = [-12, 7, -4, 11, -8, 4, -14, 9, -2, 6, -10, 13];
 
 export function renderCardArtSvg(o: CardArtOptions): string {
@@ -123,8 +136,8 @@ export function renderCardArtSvg(o: CardArtOptions): string {
 
   const parts: string[] = [`<rect width="${W}" height="${H}" fill="${o.brandColor}"/>`];
   if (o.coverHref) {
-    parts.push(`<image href="${o.coverHref.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>`);
-    if (look === "floating") parts.push(`<rect width="${W}" height="${H}" fill="#000" fill-opacity="0.32"/>`);
+    parts.push(`<image href="${attr(o.coverHref)}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>`);
+    parts.push(photoOverlay(o.photoMood ?? "natural", look, o.brandColor, W, H));
   } else {
     parts.push(patternLayer(o.pattern, fg, W, H, u, id));
   }
@@ -159,6 +172,13 @@ export function renderCardArtSvg(o: CardArtOptions): string {
     const cy = gy + cellH * row + cellH / 2;
     const filled = i < stamps;
     const iconScale = (r * 1.15) / 24;
+    const stampImg = o.stampImageHref ? attr(o.stampImageHref) : null;
+    // The owner's own stamp image, fitted inside a circle of radius `rad`.
+    const image = (rad: number, key: string, opacity = 1) => {
+      const side = rad * 1.62;
+      return `<clipPath id="${id}-${key}${i}"><circle cx="${f(cx)}" cy="${f(cy)}" r="${f(rad)}"/></clipPath>` +
+        `<image href="${stampImg}" x="${f(cx - side / 2)}" y="${f(cy - side / 2)}" width="${f(side)}" height="${f(side)}" preserveAspectRatio="xMidYMid meet" clip-path="url(#${id}-${key}${i})"${opacity < 1 ? ` opacity="${opacity}"` : ""}/>`;
+    };
     const icon = (color: string, scale = iconScale) => `<g transform="translate(${f(cx - 12 * scale)} ${f(cy - 12 * scale)}) scale(${scale.toFixed(4)})">${iconSvg(o.stampStyle, color)}</g>`;
     const lineFaint = look === "floating" ? fg : ink;
     let cell = "";
@@ -172,8 +192,10 @@ export function renderCardArtSvg(o: CardArtOptions): string {
         cell += `<g transform="rotate(${tilt} ${f(cx)} ${f(cy)})" opacity="0.9">` +
           `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r - 1.2 * u)}" fill="${ink}" fill-opacity="0.08" stroke="${ink}" stroke-width="${f(2.4 * u)}"/>` +
           `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r - 5 * u)}" fill="none" stroke="${ink}" stroke-width="${f(0.9 * u)}"/>` +
-          icon(ink, (r * 1.0) / 24) +
+          (stampImg ? image(r - 6 * u, "i") : icon(ink, (r * 1.0) / 24)) +
           `</g>`;
+      } else if (stampImg) {
+        cell += `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="#fff"${look === "classic" ? ` stroke="${ink}" stroke-width="${f(2 * u)}"` : ""}/>` + image(r - 1.5 * u, "s");
       } else {
         cell += `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="${ink}"/>` + icon(onInk);
       }
@@ -184,7 +206,7 @@ export function renderCardArtSvg(o: CardArtOptions): string {
     }
     // The last slot hints at the reward.
     if (!filled && i === total - 1) {
-      cell += `<g opacity="0.32">${icon(lineFaint, (r * 0.9) / 24)}</g>`;
+      cell += stampImg ? image(r - 3 * u, "h", 0.3) : `<g opacity="0.32">${icon(lineFaint, (r * 0.9) / 24)}</g>`;
     }
     if (filled && o.animateIndex === i) cell = `<g class="pl-stamp-new">${cell}</g>`;
     parts.push(cell);
