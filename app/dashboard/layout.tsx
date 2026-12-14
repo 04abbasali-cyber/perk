@@ -26,7 +26,16 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           <p className="mt-2 text-xs text-ink-muted"><Link href="/privacy" className="hover:text-ink">Privacy</Link> · <Link href="/terms" className="hover:text-ink">Terms</Link></p>
         </div>
       </aside>
-      <main className="flex-1 px-5 py-6 lg:px-10 lg:py-8">{children}</main>
+      <main className="flex-1 px-5 py-6 lg:px-10 lg:py-8">
+        {children}
+        <div className="no-print mt-12 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-4 text-xs text-ink-muted lg:hidden">
+          <span className="truncate">{ownerEmail}</span>
+          <form action={async () => { "use server"; await signOut({ redirectTo: "/" }); }}>
+            <button className="text-ink-soft underline">Sign out</button>
+          </form>
+          <FeedbackLink shopSlug={shop.slug} />
+        </div>
+      </main>
     </div>
   );
 }

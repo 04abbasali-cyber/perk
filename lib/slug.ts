@@ -2,7 +2,7 @@ export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
 export const RESERVED_SLUGS = [
   "api", "dashboard", "login", "logout", "onboarding", "admin", "static", "_next",
   "favicon.ico", "robots.txt", "sitemap.xml", "manifest.webmanifest", "pass", "badges",
-  "about", "pricing", "terms", "privacy", "help", "support",
+  "about", "pricing", "terms", "privacy", "help", "support", "start", "signup", "design",
 ] as const;
 
 export function isValidSlug(s: string): boolean {

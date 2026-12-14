@@ -32,12 +32,14 @@ export const shopSettingsSchema = z
     stampStyle: z.enum(STAMP_STYLES).default("check"),
     stampMode: z.enum(["barista", "customer"]),
     customerScanCooldownMin: z.coerce.number().int().min(1).max(1440),
+    welcomeStamps: z.coerce.number().int().min(0).max(5).optional(),
     nearbyAlerts: z.string().optional().transform((v) => v === "on"),
     coordinates: z.string().trim().max(60).optional().default(""),
     nearbyText: z.string().trim().max(80, "Keep it under 80 characters").optional().default(""),
   })
   .superRefine((v, ctx) => {
     if (v.coordinates && !parseCoordinates(v.coordinates)) ctx.addIssue({ code: "custom", path: ["coordinates"], message: "Paste them like 43.6532, -79.3832" });
+    if (v.welcomeStamps !== undefined && v.welcomeStamps >= v.stampsRequired) ctx.addIssue({ code: "custom", path: ["welcomeStamps"], message: "The head start has to be smaller than the card" });
     if (v.nearbyAlerts && !v.coordinates) ctx.addIssue({ code: "custom", path: ["coordinates"], message: "Add your shop's location to turn this on" });
     const seen = new Set<number>();
     for (const t of v.rewardTiers) {
@@ -63,14 +65,17 @@ export const onboardingSchema = z
     brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Pick a colour"),
     stampsRequired: z.coerce.number().int().min(3, "At least 3 stamps").max(30, "At most 30 stamps"),
     rewardText: rewardLabel,
+    stampStyle: z.enum(STAMP_STYLES).default("cup"),
+    welcomeStamps: z.coerce.number().int().min(0).max(5).default(2),
     stampMode: z.enum(["barista", "customer"]),
-    customerScanCooldownMin: z.coerce.number().int().min(1).max(1440),
+    customerScanCooldownMin: z.coerce.number().int().min(1).max(1440).default(15),
     slug: z
       .string()
       .trim()
       .toLowerCase()
       .refine(isValidSlug, "Use 3–40 lowercase letters, numbers or dashes (some words are reserved)"),
-  });
+  })
+  .refine((v) => v.welcomeStamps < v.stampsRequired, { path: ["welcomeStamps"], message: "The head start has to be smaller than the card" });
 
 export type ShopSettingsInput = z.infer<typeof shopSettingsSchema>;
 export type OnboardingInput = z.infer<typeof onboardingSchema>;
@@ -96,4 +101,6 @@ export function formToObject(formData: FormData, keys: string[]): Record<string,
 }
 
 export const ONBOARDING_KEYS = ["name", "brandColor", "stampsRequired", "rewardText", "stampMode", "customerScanCooldownMin"];
-export const SETTINGS_KEYS = [...ONBOARDING_KEYS, "rewardTiers", "stampStyle", "nearbyAlerts", "coordinates", "nearbyText"];
+export const SETTINGS_KEYS = [...ONBOARDING_KEYS, "rewardTiers", "stampStyle", "welcomeStamps", "nearbyAlerts", "coordinates", "nearbyText"];
+/** Fields the /start flow and onboarding post. */
+export const SETUP_KEYS = [...ONBOARDING_KEYS, "stampStyle", "welcomeStamps", "slug"];

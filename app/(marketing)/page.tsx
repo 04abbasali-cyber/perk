@@ -4,6 +4,7 @@ import { CONTACT_EMAIL } from "@/lib/site";
 import { WalletCard, FakeQr, CupGlyph } from "./wallet-card";
 import { LandingMotion } from "./landing-motion";
 import { CardStyles } from "./card-styles";
+import { WalkBy } from "./walk-by";
 import "./marketing.css";
 
 
@@ -33,7 +34,7 @@ export default function MarketingPage() {
           </nav>
           <div className="pl-nav-end">
             <Link href="/login" className="pl-nav-signin">Sign in</Link>
-            <a href={PILOT_HREF} className="pl-btn pl-btn--sm">Book a pilot</a>
+            <Link href="/start" className="pl-btn pl-btn--sm">Start free</Link>
           </div>
         </div>
       </header>
@@ -57,10 +58,10 @@ export default function MarketingPage() {
             </span>
           </h1>
           <p className="pl-lede" data-hero-fade>
-            Digital stamp cards for independent cafés. One scan at the counter and the card lives in Apple or Google Wallet. We set everything up for you.
+            Digital stamp cards for independent cafés. One scan at the counter and the card lives in Apple or Google Wallet. Design yours in a minute; we&rsquo;ll help with the rest.
           </p>
           <div className="pl-ctas" data-hero-fade>
-            <a href={PILOT_HREF} className="pl-btn">Start a free 60-day pilot</a>
+            <Link href="/start" className="pl-btn">Design your card, free</Link>
             <a href="#how" className="pl-btn pl-btn--ghost">See how it works</a>
           </div>
 
@@ -256,31 +257,18 @@ export default function MarketingPage() {
 
         </section>
 
-        {/* ── Notifications: the only two things their phone will ever hear. ── */}
+        {/* ── Notifications: a walk past the café. ── */}
         <section className="pl-section pl-notify-section" id="notifications" aria-labelledby="notify-title">
-          <div className="pl-notify">
-            <div className="pl-notify-copy">
-              <h2 id="notify-title" className="pl-h2">Two taps on the shoulder. <em>That&rsquo;s it.</em></h2>
-              <p className="pl-sub">The card updates itself. Their phone buzzes when a stamp lands and when the free drink is ready. Nothing else, ever: no promos, no &ldquo;we miss you&rdquo;, no ads on anyone&rsquo;s lock screen.</p>
-              <ul className="pl-notify-facts">
-                <li><b>Stamp added</b><span>Within seconds of the tap at the till.</span></li>
-                <li><b>Reward ready</b><span>On the tenth stamp, so they come back for it.</span></li>
-              </ul>
-            </div>
-
-            <div className="pl-lock" data-lock aria-hidden>
-              <div className="pl-lock-screen">
-                <p className="pl-lock-date">Tuesday 14 October</p>
-                <p className="pl-lock-time">8:14</p>
-                <div className="pl-lock-stack">
-                  <Notif data="reward" title="Maple &amp; Bean" body="Your free drink is ready. Show this card at the counter." time="now" accent />
-                  <Notif data="stamp" title="Maple &amp; Bean" body="Stamp added. 9 of 10, one more for a free drink." time="2 days ago" />
-                  <Notif data="spam" title="Some other app" body="20% off muffins today only!! 🧁" time="" spam />
-                  <Notif data="spam" title="Some other app" body="We miss you! Come back for 2x points." time="" spam />
-                </div>
-              </div>
-            </div>
+          <div className="pl-section-head pl-notify-head">
+            <h2 id="notify-title" className="pl-h2">Right place, right moment. <em>Never spam.</em></h2>
+            <p className="pl-sub">The card speaks up only when it brings them back: as they walk past, when a stamp lands, and when the free drink is ready. No promos, no &ldquo;we miss you&rdquo;, no ads on anyone&rsquo;s lock screen.</p>
           </div>
+          <WalkBy />
+          <ul className="pl-notify-facts">
+            <li><b>Walking past</b><span>Optional, and off until you switch it on. Their phone brings the card up near your door.</span></li>
+            <li><b>Stamp added</b><span>Within seconds of the tap at the till.</span></li>
+            <li><b>Reward ready</b><span>On the last stamp, so they come back for it.</span></li>
+          </ul>
         </section>
 
         {/* ── Pricing: a punched ticket ── */}
@@ -305,7 +293,8 @@ export default function MarketingPage() {
                 <li>Owner dashboard and staff scanner</li>
                 <li>Cancel any time, keep your customer list</li>
               </ul>
-              <a href={PILOT_HREF} className="pl-btn">Start a free 60-day pilot</a>
+              <Link href="/start" className="pl-btn">Start your free 60 days</Link>
+              <p className="pl-ticket-note">No payment details. Rather talk first? <a href={PILOT_HREF}>Book a 15-minute call</a>.</p>
             </div>
           </div>
         </section>
@@ -320,7 +309,7 @@ export default function MarketingPage() {
             <Faq q="Do I need a scanner or a tablet?" a="No. Staff use any phone with a camera. They open the staff page with a PIN, point it at the customer's card and tap +1." />
             <Faq q="Does it work on Android?" a="Yes. iPhones get an Apple Wallet card, Android phones get a Google Wallet card. Same stamps, same rewards." />
             <Faq q="What happens after the 60 days?" a="If you're happy, it's CA$39 a month. If not, we switch it off and send you your customer list. No contract either way." />
-            <Faq q="Will my customers get spammed?" a="No. Their phone only ever hears from us twice: when a stamp is added and when a reward is ready. Offers by email only go to people who ticked the box." />
+            <Faq q="Will my customers get spammed?" a="No. Their phone hears from you when a stamp is added and when a reward is ready, plus a nearby reminder if you switch it on. Offers by email only go to people who ticked the box." />
             <Faq q="Where is customer data stored?" a="In a Canadian data centre. Every customer belongs to your café, and you can export the list any time." />
             <Faq q="What if someone loses their phone?" a="Their card is tied to their email, so we can send it again. You can also fix anyone's stamps from your dashboard." />
           </div>
@@ -331,7 +320,10 @@ export default function MarketingPage() {
           <PunchlineMark className="pl-final-mark" parts />
           <h2 id="final-title" className="pl-final-title">Let&rsquo;s get your regulars counting.</h2>
           <p className="pl-final-sub">Free for 60 days. We set it up, you serve the coffee.</p>
-          <a href={PILOT_HREF} className="pl-btn pl-btn--paper">Book a 15-minute call</a>
+          <div className="pl-final-ctas">
+            <Link href="/start" className="pl-btn pl-btn--paper">Design your card</Link>
+            <a href={PILOT_HREF} className="pl-final-link">or book a 15-minute call</a>
+          </div>
         </section>
       </main>
 
@@ -372,20 +364,6 @@ function Person({ name, meta, hot = false }: { name: string; meta: string; hot?:
       <span className="pl-person-name">{name}</span>
       <span className="pl-person-meta">{hot ? <CupGlyph /> : null}{meta}</span>
     </li>
-  );
-}
-
-function Notif({ data, title, body, time, accent = false, spam = false }: { data: string; title: string; body: string; time: string; accent?: boolean; spam?: boolean }) {
-  return (
-    <div className={`pl-n${accent ? " pl-n--accent" : ""}${spam ? " pl-n--spam" : ""}`} data-notif-item={data}>
-      <span className="pl-n-icon">{spam ? "?" : "M&B"}</span>
-      <span className="pl-n-text">
-        <b>{title}</b>
-        {body}
-      </span>
-      {time ? <span className="pl-n-time">{time}</span> : null}
-      {spam ? <span className="pl-n-slash" aria-hidden /> : null}
-    </div>
   );
 }
 

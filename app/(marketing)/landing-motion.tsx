@@ -207,31 +207,46 @@ export function LandingMotion() {
           gsap.from(q(".pl-styles-item", styles), { x: 80, rotation: 6, autoAlpha: 0, duration: 0.8, ease: "back.out(1.4)", stagger: 0.07, scrollTrigger: { trigger: styles, start: "top 82%", once: true } });
         }
 
-        /* ── Lock screen: the stamp buzzes in, the reward lands on top, the junk gets slashed and swiped away. ── */
-        const lock = one("[data-lock]");
-        if (lock) {
-          const stamp = one("[data-notif-item='stamp']", lock);
-          const reward = one("[data-notif-item='reward']", lock);
-          const spam = q("[data-notif-item='spam']", lock);
-          const slashes = q(".pl-n-slash", lock);
-          gsap.set([stamp, reward], { y: -60, scale: 0.9, autoAlpha: 0 });
-          gsap.set(spam, { y: 30, autoAlpha: 0 });
-          gsap.set(slashes, { scaleX: 0 });
-          const buzz = () => gsap.fromTo(lock, { x: 0 }, { keyframes: { x: [0, -5, 5, -4, 4, -2, 0] }, duration: 0.42, ease: "none" });
-          ScrollTrigger.create({
-            trigger: lock, start: "top 70%", once: true,
-            onEnter: () => {
-              gsap.timeline()
-                .from(q(".pl-lock-date, .pl-lock-time", lock), { y: 16, autoAlpha: 0, duration: 0.7, ease: "expo.out", stagger: 0.08 })
-                .to(spam, { y: 0, autoAlpha: 1, duration: 0.5, ease: "power2.out", stagger: 0.12 }, 0.2)
-                .to(slashes, { scaleX: 1, duration: 0.3, ease: "power3.out", stagger: 0.18 }, 0.9)
-                .to(spam, { x: (i) => (i ? 260 : -260), rotation: (i) => (i ? 8 : -8), autoAlpha: 0, height: 0, paddingTop: 0, paddingBottom: 0, marginTop: -8, duration: 0.55, ease: "power2.in", stagger: 0.1 }, 1.55)
-                .to(stamp, { y: 0, scale: 1, autoAlpha: 1, duration: 0.6, ease: "back.out(1.8)" }, 2.25)
-                .add(buzz(), 2.25)
-                .to(reward, { y: 0, scale: 1, autoAlpha: 1, duration: 0.7, ease: "back.out(2)" }, 3.2)
-                .add(buzz(), 3.2);
-            },
+        /* ── Walk past the café: scroll walks Maya down the street; crossing the ring sends the nearby
+              reminder, stepping inside lands the stamp, and the free drink follows. ── */
+        const walk = one("[data-walk]");
+        const walkPath = one<SVGPathElement>("[data-walk-trail]");
+        const walkDot = one<SVGGElement>("[data-walk-dot]");
+        if (walk && walkPath && walkDot) {
+          const len = walkPath.getTotalLength();
+          // The path enters the ring (centre 620, r 176) at x = 444, i.e. 414 units along.
+          const enterAt = 414 / len;
+          const place = (p: number) => {
+            const pt = walkPath.getPointAtLength(p * len);
+            walkDot.setAttribute("transform", `translate(${pt.x} ${pt.y})`);
+          };
+          const pos = { p: 0 };
+          const banners = (k: string) => one(`[data-walk-n='${k}']`, walk);
+          const before = one("[data-walk-before]", walk);
+          const after = one("[data-walk-after]", walk);
+          gsap.set(walkPath, { strokeDasharray: `2 9`, clipPath: "inset(0 100% 0 0)" });
+          gsap.set(q("[data-walk-n]", walk), { y: 18, scale: 0.94, autoAlpha: 0 });
+          gsap.set(before, { autoAlpha: 1 });
+          gsap.set(after, { autoAlpha: 0 });
+          place(0);
+          const walkTl = gsap.timeline({
+            defaults: { ease: "none" },
+            // Wide screens hold the map in place while the walk plays; phones just scrub through it.
+            scrollTrigger: wide
+              ? { trigger: walk, start: "center 55%", end: "+=1100", pin: true, scrub: 0.8, anticipatePin: 1 }
+              : { trigger: walk, start: "top 80%", end: "bottom 30%", scrub: 0.8 },
           });
+          walkTl
+            .to(pos, { p: 1, duration: 6, onUpdate: () => place(pos.p) }, 0)
+            .to(walkPath, { clipPath: "inset(0 0% 0 0)", duration: 6 }, 0)
+            .fromTo("[data-walk-zone]", { fillOpacity: 1 }, { fillOpacity: 2.4, duration: 0.4, yoyo: true, repeat: 1 }, enterAt * 6)
+            .to(banners("nearby"), { y: 0, scale: 1, autoAlpha: 1, duration: 0.5, ease: "back.out(2)" }, enterAt * 6)
+            .to(banners("stamp"), { y: 0, scale: 1, autoAlpha: 1, duration: 0.5, ease: "back.out(2)" }, 6.2)
+            .to(before, { autoAlpha: 0, duration: 0.2 }, 6.2)
+            .to(after, { autoAlpha: 1, duration: 0.2 }, 6.3)
+            .fromTo(one("[data-walk-card]", walk), { scale: 1 }, { scale: 1.08, duration: 0.25, yoyo: true, repeat: 1, ease: "power2.out" }, 6.2)
+            .to(banners("reward"), { y: 0, scale: 1, autoAlpha: 1, duration: 0.6, ease: "back.out(2.2)" }, 7)
+            .to({}, { duration: 0.8 });
         }
 
         /* ── Ticket: lands on the table with a little weight, then the stub gets punched. ── */

@@ -49,6 +49,26 @@ export const shops = pgTable("shops", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** What a café designs on /start before it has an account. The draft waits here, keyed by the email
+ *  the magic link went to, so signing in on another device still finds it. Deleted once the shop exists. */
+export type ShopDraftData = {
+  name: string;
+  brandColor: string;
+  stampStyle: StampStyle;
+  stampsRequired: number;
+  rewardText: string;
+  welcomeStamps: number;
+  slug: string;
+  stampMode: StampMode;
+};
+
+export const shopDrafts = pgTable("shop_drafts", {
+  email: text("email").primaryKey(),
+  data: jsonb("data").$type<ShopDraftData>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const owners = pgTable("owners", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),

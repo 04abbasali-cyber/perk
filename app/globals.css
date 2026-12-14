@@ -46,6 +46,16 @@
   --font-heading: var(--font-fraunces), Georgia, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
   --radius-card: 1rem;
+  --animate-stamp-in: stamp-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes stamp-in {
+  0% { transform: scale(1.9) rotate(-14deg); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-stamp-in { animation: none; }
 }
 
 html { background: var(--cream); }

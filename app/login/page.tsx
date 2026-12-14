@@ -22,7 +22,7 @@ export default async function LoginPage(props: PageProps<"/login">) {
         <div className="mt-8">
           <LoginForm authError={error} />
         </div>
-        <p className="mt-8 text-sm text-ink-muted">New here? Use the same form. Your shop is created after you sign in.</p>
+        <p className="mt-8 text-sm text-ink-muted">New here? <Link href="/start" className="font-medium text-accent underline underline-offset-4">Design your card first</Link>. It takes a minute and you sign up at the end.</p>
         <p className="mt-2 text-sm text-ink-muted">By signing in you agree to our <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link>.</p>
       </div>
     </main>
