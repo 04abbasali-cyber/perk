@@ -8,11 +8,12 @@ import { readCardCookie } from "@/lib/cookies/card-cookie";
 import { detectPlatform } from "@/lib/ua";
 import { StampGrid } from "@/components/stamp-grid";
 import { Qr } from "@/components/qr";
-import { WalletButtons } from "@/components/wallet-buttons";
+import { WalletLinks } from "@/components/wallet-buttons";
+import { walletRegistrations } from "@/lib/db/schema";
+import { eq } from "drizzle-orm";
 import { Badge } from "@/components/ui/badge";
 import { ShopHeader } from "../../shop-header";
-import { issueApple, issueGoogle } from "../../actions";
-import { BackupForm, ClaimCookie } from "./client";
+import { AutoAddToWallet, BackupForm, ClaimCookie } from "./client";
 import { RewardTiersList, pendingRewardsLabel } from "@/components/reward-tiers";
 import { bonusStampPositions } from "@/lib/domain/tiers";
 import { PRODUCT_NAME } from "@/lib/site";
@@ -32,11 +33,14 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
   const pub = publicShop(shop);
   const platform = detectPlatform((await headers()).get("user-agent"));
   const hasCookie = (await readCardCookie(shop.id)) === card.id;
+  const inAppleWallet = (await db.select({ id: walletRegistrations.cardId }).from(walletRegistrations).where(eq(walletRegistrations.cardId, card.id)).limit(1)).length > 0;
+  const add = sp.add === "apple" ? `/api/cards/${card.id}/apple-pass` : sp.add === "google" ? `/api/cards/${card.id}/google-save` : null;
   const walletNotice = sp.wallet === "google-unavailable" ? "Google Wallet isn't available for this shop yet. Your web card works the same way." : sp.wallet === "google-error" ? "Couldn't open Google Wallet right now. Your web card still works." : null;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
       {!hasCookie && <ClaimCookie slug={slug} cardId={card.id} />}
+      {add && !(sp.add === "apple" && inAppleWallet) && <AutoAddToWallet href={add} />}
       <ShopHeader shop={pub} subtitle="Your stamp card" />
 
       <section className="mt-6 rounded-3xl p-6 text-white shadow-xl" style={{ background: shop.brandColor }}>
@@ -67,8 +71,8 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
       {walletNotice && <p className="mt-4 text-sm text-ink-soft">{walletNotice}</p>}
 
       <section className="mt-6 space-y-3">
-        <p className="text-sm font-medium text-ink-soft">Keep it in your wallet</p>
-        <WalletButtons platform={platform} onApple={issueApple.bind(null, slug, undefined, undefined)} onGoogle={issueGoogle.bind(null, slug, undefined, undefined)} compact />
+        <p className="text-sm font-medium text-ink-soft">{inAppleWallet ? "Your wallet" : "Keep it in your wallet"}</p>
+        <WalletLinks platform={platform} cardId={card.id} inAppleWallet={inAppleWallet} />
       </section>
 
       <section className="mt-8 rounded-3xl border border-line bg-paper p-5">

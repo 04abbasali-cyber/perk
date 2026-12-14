@@ -49,6 +49,13 @@ export type JoinState = {
 export async function joinShop(slug: string, then: string | undefined, token: string | undefined, _prev: JoinState, formData: FormData): Promise<JoinState> {
   const shop = await getShopBySlug(db, slug);
   if (!shop) redirect("/");
+  // This phone already has a card here (e.g. the form was left open in another tab): open that one
+  // rather than making a second card that would sit next to it in the wallet.
+  const already = await readCardCookie(shop.id);
+  if (already && (await getCard(db, shop.id, already))) {
+    const p = String(formData.get("platform") ?? "web");
+    redirect(afterUrl(slug, already, then, token, cardUrl(slug, already, p === "apple" || p === "google" ? p : "web")));
+  }
   const values = {
     firstName: String(formData.get("firstName") ?? ""),
     email: String(formData.get("email") ?? ""),
@@ -89,8 +96,16 @@ export async function joinShop(slug: string, then: string | undefined, token: st
 
   await setCardCookie(shop.id, r.card.id);
   track("card_issued", { platform: f.platform, reused: false, marketing_opt_in: f.marketingOptIn }, { shopSlug: slug });
-  const fallback = f.platform === "apple" ? `/api/cards/${r.card.id}/apple-pass` : f.platform === "google" ? `/api/cards/${r.card.id}/google-save` : `/${slug}/card/${r.card.id}`;
-  redirect(afterUrl(slug, r.card.id, then, token, fallback));
+  redirect(afterUrl(slug, r.card.id, then, token, cardUrl(slug, r.card.id, f.platform)));
+}
+
+/**
+ * Where to land after choosing a wallet: the web card, which then opens the pass. Going straight to the
+ * .pkpass left Safari on the form with "Creating your card…" once the Add Pass sheet closed; landing on
+ * the card means the customer sees their card either way.
+ */
+function cardUrl(slug: string, cardId: string, platform: "apple" | "google" | "web"): string {
+  return platform === "web" ? `/${slug}/card/${cardId}` : `/${slug}/card/${cardId}?add=${platform}`;
 }
 
 function afterUrl(slug: string, cardId: string, then: string | undefined, token: string | undefined, fallback: string): string {
@@ -106,12 +121,12 @@ async function issue(slug: string, platform: "apple" | "google" | "web"): Promis
 
 export async function issueApple(slug: string, then?: string, token?: string): Promise<void> {
   const cardId = await issue(slug, "apple");
-  redirect(afterUrl(slug, cardId, then, token, `/api/cards/${cardId}/apple-pass`));
+  redirect(afterUrl(slug, cardId, then, token, cardUrl(slug, cardId, "apple")));
 }
 
 export async function issueGoogle(slug: string, then?: string, token?: string): Promise<void> {
   const cardId = await issue(slug, "google");
-  redirect(afterUrl(slug, cardId, then, token, `/api/cards/${cardId}/google-save`));
+  redirect(afterUrl(slug, cardId, then, token, cardUrl(slug, cardId, "google")));
 }
 
 export async function issueWeb(slug: string, then?: string, token?: string): Promise<void> {

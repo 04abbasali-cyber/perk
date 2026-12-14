@@ -22,7 +22,9 @@ type Props = {
  * The wallet badges are the submit buttons, so choosing a wallet both signs up and opens the pass.
  */
 export function JoinForm({ action, platform, termsLabel, marketingLabel }: Props) {
-  const [state, formAction, pending] = useActionState<JoinState, FormData>(action, {});
+  const [last, formAction, pending] = useActionState<JoinState, FormData>(action, {});
+  // Errors from the last try shouldn't sit on screen while the corrected form is sending.
+  const state: JoinState = pending ? { ...last, errors: undefined, error: undefined } : last;
   const v = state.values;
 
   if (state.sentTo) {

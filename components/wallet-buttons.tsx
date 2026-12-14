@@ -41,3 +41,23 @@ export function WalletButtons({ platform, onApple, onGoogle, onWeb, compact = fa
   const order = stack ? [primary, compact ? null : secondary, web] : platform === "ios" || platform === "android" ? [primary, web, compact ? null : secondary] : [apple, google, web];
   return <div className={stack ? "flex flex-col gap-2.5" : "flex flex-wrap items-center gap-3"}>{order}</div>;
 }
+
+/**
+ * Wallet links for a card that already exists (the web card page): plain links to the pass, no form
+ * round-trip. A pass already in Apple Wallet says so; tapping it again just shows the same pass, since
+ * Wallet matches it by serial number and never adds a second copy.
+ */
+export function WalletLinks({ platform, cardId, inAppleWallet }: { platform: Platform; cardId: string; inAppleWallet: boolean }) {
+  const apple = inAppleWallet ? (
+    <a key="apple" href={`/api/cards/${cardId}/apple-pass`} className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-white px-4 text-[15px] font-medium text-ink">
+      <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full bg-ok text-[12px] text-white">✓</span> In your Apple Wallet
+    </a>
+  ) : (
+    <a key="apple" href={`/api/cards/${cardId}/apple-pass`} className="block transition-transform active:scale-[0.98]" aria-label="Add to Apple Wallet"><AppleWalletBadge height={48} /></a>
+  );
+  const google = (
+    <a key="google" href={`/api/cards/${cardId}/google-save`} className="block transition-transform active:scale-[0.98]" aria-label="Add to Google Wallet"><GoogleWalletBadge height={48} /></a>
+  );
+  const order = platform === "ios" ? [apple] : platform === "android" ? [google] : [apple, google];
+  return <div className="flex flex-wrap items-center gap-3">{order}</div>;
+}
