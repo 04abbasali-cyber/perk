@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { leaveStaffMode, staffLookup, staffRedeem, staffSearch, staffStamp, staffUndo, type ActionResult, type NameMatch } from "./actions";
+import { leaveStaffMode, staffLookup, staffOpenCard, staffRedeem, staffSearch, staffStamp, staffUndo, type ActionResult, type NameMatch } from "./actions";
 import type { CardView } from "@/lib/staff/card-view";
 import type { StampStyle } from "@/lib/db/schema";
 import { countRewards } from "@/lib/domain/tiers";
@@ -55,6 +55,10 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
 
   const lookup = useCallback((value: string) => {
     start(async () => handle(await staffLookup(slug, value), "lookup"));
+  }, [slug, handle]);
+
+  const openPicked = useCallback((cardId: string) => {
+    start(async () => handle(await staffOpenCard(slug, cardId), "lookup"));
   }, [slug, handle]);
 
   const onDecode = useCallback((value: string) => { setScanning(false); lookup(value); }, [lookup]);
@@ -136,7 +140,7 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
             </div>
             {error && <p className="text-sm text-danger">{error}</p>}
           </form>
-          <NameSearch slug={slug} onPick={(id) => { setScanning(false); lookup(id); }} />
+          <NameSearch slug={slug} onPick={(id) => { setScanning(false); openPicked(id); }} />
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
             {!scanning && <button type="button" className="text-accent-strong underline" onClick={() => setScanning(true)}>Use camera</button>}
             <PhotoReader onDecode={onDecode} />

@@ -8,7 +8,8 @@ import { getCard, setCardEmail } from "@/lib/db/queries/cards";
 import { joinCard } from "@/lib/domain/cards";
 import { consentWording } from "@/lib/domain/consent";
 import { maskEmail, parseJoinForm, type JoinFieldErrors } from "@/lib/validation/join";
-import { readCardCookie, setCardCookie } from "@/lib/cookies/card-cookie";
+import { holdsCard, readCardCookie, setCardCookie } from "@/lib/cookies/card-cookie";
+import { signOpenToken, verifyOpenToken, OPEN_LINK_TTL_MS } from "@/lib/security/card-tokens";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { sendCardLinkEmail } from "@/lib/email/send";
 import { getEnv } from "@/lib/env";
@@ -84,7 +85,7 @@ export async function joinShop(slug: string, then: string | undefined, token: st
     const lim = await checkRateLimit(db, `backup:${r.card.id}`, 3, 60 * 60_000);
     if (lim.allowed) {
       try {
-        await sendCardLinkEmail(f.email, publicShop(shop), `${getEnv().NEXT_PUBLIC_APP_URL}/${shop.slug}/card/${r.card.id}`);
+        await sendCardLinkEmail(f.email, publicShop(shop), openLinkUrl(shop.slug, r.card.id));
       } catch (e) {
         console.error("[email] existing-card link failed", e);
         return { error: "You already have a card here, but we couldn't email the link. Try again in a minute.", values };
@@ -108,8 +109,8 @@ function cardUrl(slug: string, cardId: string, platform: "apple" | "google" | "w
   return platform === "web" ? `/${slug}/card/${cardId}` : `/${slug}/card/${cardId}?add=${platform}`;
 }
 
-function afterUrl(slug: string, cardId: string, then: string | undefined, token: string | undefined, fallback: string): string {
-  if (then === "scan" && token) return `/${slug}/scan?t=${encodeURIComponent(token)}&card=${cardId}`;
+function afterUrl(slug: string, _cardId: string, then: string | undefined, token: string | undefined, fallback: string): string {
+  if (then === "scan" && token) return `/${slug}/scan?t=${encodeURIComponent(token)}`;
   return fallback;
 }
 
@@ -134,11 +135,43 @@ export async function issueWeb(slug: string, then?: string, token?: string): Pro
   redirect(afterUrl(slug, cardId, then, token, `/${slug}/card/${cardId}`));
 }
 
-/** Called from the web card page on mount when the cookie is missing (e.g. opened from the pass back-link). */
-export async function claimCardCookie(slug: string, cardId: string): Promise<void> {
+/** Single-use link that opens a card on whichever phone taps it (sent only to the card's email). */
+function openLinkUrl(slug: string, cardId: string): string {
+  return `${getEnv().NEXT_PUBLIC_APP_URL}/${slug}/card/${cardId}/open?t=${signOpenToken(cardId)}`;
+}
+
+export type OpenLinkState = { sentTo?: string; error?: string };
+
+/** From the locked card page: email the card's owner a link to open it on this phone. */
+export async function sendOpenLink(slug: string, cardId: string): Promise<OpenLinkState> {
   const shop = await getShopBySlug(db, slug);
-  if (!shop) return;
-  if (await getCard(db, shop.id, cardId)) await setCardCookie(shop.id, cardId);
+  if (!shop) return { error: "Shop not found." };
+  const card = await getCard(db, shop.id, cardId);
+  if (!card?.email) return { error: "This card has no email saved." };
+  const rl = await checkRateLimit(db, `backup:${cardId}`, 3, 60 * 60_000);
+  if (!rl.allowed) return { error: "We've sent a few links already. Check your inbox, or try again in an hour." };
+  try {
+    await sendCardLinkEmail(card.email, publicShop(shop), openLinkUrl(slug, cardId));
+  } catch (e) {
+    console.error("[email] open link failed", e);
+    return { error: "Couldn't send the email. Try again in a minute." };
+  }
+  track("card_open_link_sent", {}, { shopSlug: slug });
+  return { sentTo: maskEmail(card.email) };
+}
+
+/** The button behind an emailed link: spends the link and moves the card to this phone. */
+export async function openCardHere(slug: string, cardId: string, token: string): Promise<void> {
+  const shop = await getShopBySlug(db, slug);
+  if (!shop) redirect("/");
+  const ok = verifyOpenToken(cardId, token);
+  const card = ok ? await getCard(db, shop.id, cardId) : null;
+  // Mark the link used (a rate-limit key allowed once), so a forwarded email opens the card only once.
+  const fresh = ok && card ? (await checkRateLimit(db, `open:${ok.nonce}`, 1, OPEN_LINK_TTL_MS + 60_000)).allowed : false;
+  if (!card || !fresh) redirect(`/${slug}/card/${cardId}/open?expired=1`);
+  await setCardCookie(shop.id, cardId);
+  track("card_opened_on_new_device", {}, { shopSlug: slug });
+  redirect(`/${slug}/card/${cardId}`);
 }
 
 export type BackupState = { ok?: boolean; error?: string };
@@ -149,7 +182,7 @@ export async function backupCardEmail(slug: string, cardId: string, _prev: Backu
   const shop = await getShopBySlug(db, slug);
   if (!shop) return { error: "Shop not found." };
   const card = await getCard(db, shop.id, cardId);
-  if (!card) return { error: "Card not found." };
+  if (!card || !(await holdsCard(shop.id, cardId))) return { error: "Card not found." };
   const rl = await checkRateLimit(db, `backup:${cardId}`, 3, 60 * 60_000);
   if (!rl.allowed) return { error: "Too many emails sent for this card. Try again later." };
   try {
@@ -161,7 +194,7 @@ export async function backupCardEmail(slug: string, cardId: string, _prev: Backu
     throw e;
   }
   try {
-    await sendCardLinkEmail(parsed.data, publicShop(shop), `${getEnv().NEXT_PUBLIC_APP_URL}/${shop.slug}/card/${cardId}`);
+    await sendCardLinkEmail(parsed.data, publicShop(shop), openLinkUrl(shop.slug, cardId));
   } catch (e) {
     console.error("[email] backup failed", e);
     return { error: "We saved your email but couldn't send the link. Try again in a minute." };

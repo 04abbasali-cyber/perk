@@ -1,3 +1,4 @@
+import { cardQrValue } from "@/lib/security/card-tokens";
 import { PKPass } from "passkit-generator";
 import type { Card, Shop } from "@/lib/db/schema";
 import { getEnv, pemFromEnv } from "@/lib/env";
@@ -36,7 +37,7 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
     webServiceURL: `${appUrl}/api/wallet/apple`,
     authenticationToken: card.appleAuthToken,
     sharingProhibited: true,
-    barcodes: [{ format: "PKBarcodeFormatQR", message: card.id, messageEncoding: "iso-8859-1", altText: card.shortCode }],
+    barcodes: [{ format: "PKBarcodeFormatQR", message: cardQrValue(card), messageEncoding: "iso-8859-1", altText: card.shortCode }],
     // Only when the owner turned nearby reminders on. iOS decides when to surface it.
     ...(near ? { locations: [{ ...near, relevantText: nearbyText(shop, card) }] } : {}),
     storeCard: {

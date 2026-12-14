@@ -1,13 +1,30 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import { backupCardEmail, claimCardCookie, type BackupState } from "../../actions";
+import { backupCardEmail, openCardHere, sendOpenLink, type BackupState, type OpenLinkState } from "../../actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export function ClaimCookie({ slug, cardId }: { slug: string; cardId: string }) {
-  useEffect(() => { void claimCardCookie(slug, cardId); }, [slug, cardId]);
-  return null;
+/** Locked card page: email the owner a single-use link that opens the card on this phone. */
+export function SendOpenLink({ slug, cardId, maskedEmail }: { slug: string; cardId: string; maskedEmail: string }) {
+  const [state, action, pending] = useActionState<OpenLinkState, FormData>(() => sendOpenLink(slug, cardId), {});
+  if (state.sentTo) return <p className="text-[15px] text-ok" role="status">Sent to {state.sentTo}. Open the email on this phone and tap the button.</p>;
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <Button type="submit" loading={pending} className="w-full">Email a link to {maskedEmail}</Button>
+      {state.error && <p className="text-sm text-danger">{state.error}</p>}
+    </form>
+  );
+}
+
+/** The emailed link lands here; the tap (not the page load) spends it, so mail scanners can't. */
+export function OpenHereButton({ slug, cardId, token }: { slug: string; cardId: string; token: string }) {
+  const [, action, pending] = useActionState<null, FormData>(async () => { await openCardHere(slug, cardId, token); return null; }, null);
+  return (
+    <form action={action}>
+      <Button type="submit" loading={pending} className="w-full">Open my card on this phone</Button>
+    </form>
+  );
 }
 
 /**

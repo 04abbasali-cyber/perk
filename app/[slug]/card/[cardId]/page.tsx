@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db/client";
 import { getShopBySlug, publicShop } from "@/lib/db/queries/shops";
 import { getCard } from "@/lib/db/queries/cards";
-import { readCardCookie } from "@/lib/cookies/card-cookie";
+import { holdsCard } from "@/lib/cookies/card-cookie";
+import { cardQrValue } from "@/lib/security/card-tokens";
+import { maskEmail } from "@/lib/validation/join";
 import { detectPlatform } from "@/lib/ua";
 import { StampGrid } from "@/components/stamp-grid";
 import { Qr } from "@/components/qr";
@@ -13,7 +15,7 @@ import { walletRegistrations } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { Badge } from "@/components/ui/badge";
 import { ShopHeader } from "../../shop-header";
-import { AutoAddToWallet, BackupForm, ClaimCookie } from "./client";
+import { AutoAddToWallet, BackupForm, SendOpenLink } from "./client";
 import { RewardTiersList, pendingRewardsLabel } from "@/components/reward-tiers";
 import { bonusStampPositions } from "@/lib/domain/tiers";
 import { PRODUCT_NAME } from "@/lib/site";
@@ -32,14 +34,13 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
   if (!card) notFound();
   const pub = publicShop(shop);
   const platform = detectPlatform((await headers()).get("user-agent"));
-  const hasCookie = (await readCardCookie(shop.id)) === card.id;
+  if (!(await holdsCard(shop.id, card.id))) return <LockedCard slug={slug} shop={pub} cardId={card.id} email={card.email} />;
   const inAppleWallet = (await db.select({ id: walletRegistrations.cardId }).from(walletRegistrations).where(eq(walletRegistrations.cardId, card.id)).limit(1)).length > 0;
   const add = sp.add === "apple" ? `/api/cards/${card.id}/apple-pass` : sp.add === "google" ? `/api/cards/${card.id}/google-save` : null;
   const walletNotice = sp.wallet === "google-unavailable" ? "Google Wallet isn't available for this shop yet. Your web card works the same way." : sp.wallet === "google-error" ? "Couldn't open Google Wallet right now. Your web card still works." : null;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
-      {!hasCookie && <ClaimCookie slug={slug} cardId={card.id} />}
       {add && !(sp.add === "apple" && inAppleWallet) && <AutoAddToWallet href={add} />}
       <ShopHeader shop={pub} subtitle="Your stamp card" />
 
@@ -63,7 +64,7 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
 
       <section className="mt-6 flex flex-col items-center rounded-3xl border border-line bg-paper p-6 text-center">
         <p className="text-sm text-ink-soft">Show this at the counter</p>
-        <div className="mt-3"><Qr value={card.id} size={180} label="Your card QR code" /></div>
+        <div className="mt-3"><Qr value={cardQrValue(card)} size={180} label="Your card QR code" /></div>
         <p className="mt-3 font-mono text-lg tracking-[0.2em]" data-testid="short-code">{card.shortCode.slice(0, 4)}-{card.shortCode.slice(4)}</p>
         <p className="text-xs text-ink-muted">Card code, if the scanner isn&rsquo;t handy</p>
       </section>
@@ -87,6 +88,30 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
       <footer className="mt-auto pt-10 text-center text-xs text-ink-muted">
         <Link href={`/${slug}`} className="underline">{shop.name}</Link> · Powered by <Link href="/" className="underline">{PRODUCT_NAME}</Link> · <Link href="/privacy" className="underline">Privacy</Link>
       </footer>
+    </main>
+  );
+}
+
+/**
+ * A card opens only in the browser that got it (signed cookie). Anyone else, including someone the
+ * link was forwarded to, sees this: no QR, no stamps, no wallet download.
+ */
+function LockedCard({ slug, shop, cardId, email }: { slug: string; shop: ReturnType<typeof publicShop>; cardId: string; email: string | null }) {
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
+      <ShopHeader shop={shop} subtitle="Stamp card" />
+      <section className="mt-8 rounded-3xl border border-line bg-paper p-6">
+        <h1 className="text-[20px] font-semibold tracking-[-0.01em]">This card lives on another phone</h1>
+        {email ? (
+          <>
+            <p className="mt-2 text-[15px] leading-[1.55] text-ink-soft">To keep stamps with their owner, a card opens only on the phone that got it. If it&rsquo;s yours, we&rsquo;ll email you a link that moves it here, stamps and all.</p>
+            <div className="mt-5"><SendOpenLink slug={slug} cardId={cardId} maskedEmail={maskEmail(email)} /></div>
+          </>
+        ) : (
+          <p className="mt-2 text-[15px] leading-[1.55] text-ink-soft">To keep stamps with their owner, a card opens only on the phone that got it. This one has no email saved, so open it on that phone, or ask at the counter: staff can find your card by name.</p>
+        )}
+      </section>
+      <p className="mt-6 text-center text-sm text-ink-muted"><Link href={`/${slug}`} className="underline">{shop.name}</Link></p>
     </main>
   );
 }

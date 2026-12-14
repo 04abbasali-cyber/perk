@@ -1,3 +1,4 @@
+import { cardQrValue } from "@/lib/security/card-tokens";
 import { JWT } from "google-auth-library";
 import { importPKCS8, SignJWT } from "jose";
 import { and, eq, isNotNull } from "drizzle-orm";
@@ -50,7 +51,7 @@ export function buildLoyaltyObject(shop: Shop, card: Card, issuerId: string, app
     accountName: card.firstName ?? "Member",
     loyaltyPoints: { label: "Stamps", balance: { string: `${card.stamps} / ${shop.stampsRequired}` } },
     secondaryLoyaltyPoints: { label: "Rewards ready", balance: { int: card.pendingRewards.length } },
-    barcode: { type: "QR_CODE", value: card.id, alternateText: card.shortCode },
+    barcode: { type: "QR_CODE", value: cardQrValue(card), alternateText: card.shortCode },
     // The same card art as Apple's strip. Versioned so Google re-fetches when stamps or the design change.
     heroImage: {
       sourceUri: { uri: `${appUrl}/api/cards/${card.id}/art?v=${card.stamps}-${shop.updatedAt ? new Date(shop.updatedAt).getTime() : 0}` },

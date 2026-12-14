@@ -1,23 +1,27 @@
 import { cookies } from "next/headers";
+import { signCardCookie, verifyCardCookie } from "@/lib/security/card-tokens";
 
 export function cardCookieName(shopId: string): string {
   return `perk_card_${shopId}`;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
+/** The card this browser holds for the shop. The cookie is signed, so knowing a card id isn't enough. */
 export async function readCardCookie(shopId: string): Promise<string | null> {
-  const v = (await cookies()).get(cardCookieName(shopId))?.value;
-  return v && UUID_RE.test(v) ? v : null;
+  return verifyCardCookie((await cookies()).get(cardCookieName(shopId))?.value);
 }
 
 /** Only callable from server actions / route handlers (Next.js restriction). */
 export async function setCardCookie(shopId: string, cardId: string): Promise<void> {
-  (await cookies()).set(cardCookieName(shopId), cardId, {
+  (await cookies()).set(cardCookieName(shopId), signCardCookie(cardId), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
+}
+
+/** True when this browser holds the given card (route handlers and pages). */
+export async function holdsCard(shopId: string, cardId: string): Promise<boolean> {
+  return (await readCardCookie(shopId)) === cardId;
 }

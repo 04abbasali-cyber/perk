@@ -53,10 +53,8 @@ export default async function ScanPage({ params, searchParams }: PageProps<"/[sl
   const rl = await checkRateLimit(db, `scan:${ip}`, 20, 60 * 60_000);
   if (!rl.allowed) return <Shell shop={pub}><Notice title="Too many scans" body="Please try again a little later." /></Shell>;
 
-  // Card comes from the cookie, or from the ?card= param right after creation (cookie set in the same action).
-  const cookieCard = await readCardCookie(shop.id);
-  const paramCard = typeof sp.card === "string" ? sp.card : null;
-  const cardId = cookieCard ?? paramCard;
+  // Only the signed cookie says whose card this is (sign-up sets it before redirecting here).
+  const cardId = await readCardCookie(shop.id);
   const card = cardId ? await getCard(db, shop.id, cardId) : null;
 
   if (!card) {

@@ -12,7 +12,8 @@ describe("buildPassJson", () => {
     expect(p.serialNumber).toBe(card.id);
     expect(p.webServiceURL).toBe("https://perk.app/api/wallet/apple");
     expect(p.authenticationToken).toBe("tok123");
-    expect(p.barcodes[0]).toMatchObject({ format: "PKBarcodeFormatQR", message: card.id, altText: "ABCD2345" });
+    expect(p.barcodes[0]).toMatchObject({ format: "PKBarcodeFormatQR", altText: "ABCD2345" });
+    expect(p.barcodes[0].message).toMatch(/^PL1\.ABCD2345\.[A-Za-z0-9_-]{16}$/);
     expect(p.storeCard.headerFields[0].value).toBe("3/10");
     expect(p.storeCard.primaryFields).toEqual([]);
     expect(p.storeCard.auxiliaryFields).toEqual([]);

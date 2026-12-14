@@ -43,11 +43,12 @@ type CardShop = { name: string; brandColor: string; stampsRequired: number; rewa
 export function buildCardLinkEmail(p: { shop: CardShop; url: string }): EmailContent {
   const { shop, url } = p;
   const subject = `Your ${shop.name} stamp card`;
-  const text = `Here's your ${shop.name} stamp card. Open it anytime:\n\n${url}\n\nCollect ${shop.stampsRequired} stamps to earn: ${shop.rewardText}.\n\n${REPLY_TEXT}`;
+  const text = `Here's your ${shop.name} stamp card. Tap this link on the phone you want it on:\n\n${url}\n\nThe link works once, for 24 hours. You can ask for a new one from your card page.\n\nCollect ${shop.stampsRequired} stamps to earn: ${shop.rewardText}.\n\n${REPLY_TEXT}`;
   const html = `${WRAP_OPEN}
 <h1 style="font-size:20px;margin:0 0 12px">Your ${escapeHtml(shop.name)} stamp card</h1>
-<p style="color:#525252">Open it anytime from this link. Bookmark it or add it to your home screen.</p>
+<p style="color:#525252">Tap the button on the phone you want your card on. It moves your card, stamps and all, to that phone.</p>
 ${button(url, "Open my card", shop.brandColor)}
+<p style="color:#737373;font-size:13px">The link works once, for 24 hours. You can ask for a new one from your card page.</p>
 <p style="color:#525252;font-size:14px">Collect ${shop.stampsRequired} stamps to earn: ${escapeHtml(shop.rewardText)}.</p>
 <p style="color:#737373;font-size:12px">Sent by ${PRODUCT_NAME} on behalf of ${escapeHtml(shop.name)}.</p>
 ${REPLY_HTML}${WRAP_CLOSE}`;
