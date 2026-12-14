@@ -130,7 +130,7 @@ export async function getPulse(db: DbOrTx, shopId: string, now: Date = new Date(
       .select({ n: sql<number>`count(*)::int` })
       .from(cards)
       .where(and(eq(cards.shopId, shopId), sql`${cards.createdAt} >= ${prevStart}::timestamptz`, sql`${cards.createdAt} < ${start.toISOString()}::timestamptz`)),
-    db.select({ waiting: sql<number>`coalesce(sum(${cards.rewardsAvailable}), 0)::int` }).from(cards).where(eq(cards.shopId, shopId)),
+    db.select({ waiting: sql<number>`coalesce(sum(jsonb_array_length(${cards.pendingRewards})), 0)::int` }).from(cards).where(eq(cards.shopId, shopId)),
     db.select({ stamps: cards.stamps, n: sql<number>`count(*)::int` }).from(cards).where(eq(cards.shopId, shopId)).groupBy(cards.stamps),
     db.select({ stampsRequired: shops.stampsRequired }).from(shops).where(eq(shops.id, shopId)),
   ]);

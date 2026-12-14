@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createTestDb } from "../helpers/db";
 import { createShopForOwner } from "@/lib/db/queries/shops";
 import { createCard, stampCard, redeemReward, adjustStamps } from "@/lib/domain/cards";
-import { getInsights, oneCoffeeAway, notSeenLately } from "@/lib/db/queries/insights";
+import { getInsights, getPulse, oneCoffeeAway, notSeenLately } from "@/lib/db/queries/insights";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 beforeAll(async () => { t = await createTestDb(); });
@@ -49,5 +49,18 @@ describe("owner insights", () => {
   it("has no return rate before anyone joins", async () => {
     const shop = await createShopForOwner(t.db, "k@x.y", { name: "Empty", slug: "empty" });
     expect((await getInsights(t.db, shop.id)).cameBack).toBeNull();
+  });
+
+  it("pulse counts rewards waiting from the banked rewards on each card", async () => {
+    const shop = await createShopForOwner(t.db, "p@x.y", { name: "Pulse", slug: "pulse", stampsRequired: 3 });
+    const { card } = await createCard(t.db, shop.id);
+    await adjustStamps(t.db, shop.id, card.id, 6, "two rewards", { source: "owner_adjust" });
+    const { card: other } = await createCard(t.db, shop.id);
+    await stampCard(t.db, shop.id, other.id, staff);
+    const p = await getPulse(t.db, shop.id);
+    expect(p.rewardsWaiting).toBe(2);
+    expect(p.days).toHaveLength(30);
+    expect(p.days.at(-1)!.visits).toBe(1);
+    expect(p.progress.reduce((a, b) => a + b, 0)).toBe(2);
   });
 });
