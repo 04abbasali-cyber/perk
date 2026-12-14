@@ -5,7 +5,7 @@
  */
 
 /** Product name shown in legal copy. Changes with the rebrand. */
-export const PRODUCT_NAME = process.env.NEXT_PUBLIC_PRODUCT_NAME || "Perk";
+export const PRODUCT_NAME = process.env.NEXT_PUBLIC_PRODUCT_NAME || "Punchline";
 /** Legal name of the business that operates the service (sole proprietorship or company). */
 export const COMPANY = process.env.NEXT_PUBLIC_COMPANY_NAME || "[Business name]";
 /** Where customers, cafés and privacy requests reach a person. Also the email reply-to. */
