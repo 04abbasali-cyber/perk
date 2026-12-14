@@ -16,7 +16,7 @@ export async function listCards(db: DbOrTx, shopId: string, opts: ListCardsOptio
   const conds = [eq(cards.shopId, shopId)];
   if (opts.search?.trim()) {
     const q = opts.search.trim();
-    const parts = [ilike(cards.email, `%${q}%`)];
+    const parts = [ilike(cards.email, `%${q}%`), ilike(cards.firstName, `%${q}%`)];
     if (looksLikeShortCode(q)) parts.push(eq(cards.shortCode, normalizeShortCode(q)));
     else parts.push(ilike(cards.shortCode, `${normalizeShortCode(q)}%`));
     conds.push(or(...parts)!);

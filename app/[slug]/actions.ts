@@ -5,7 +5,9 @@ import { headers } from "next/headers";
 import { db } from "@/lib/db/client";
 import { getShopBySlug, publicShop } from "@/lib/db/queries/shops";
 import { getCard, setCardEmail } from "@/lib/db/queries/cards";
-import { createCard } from "@/lib/domain/cards";
+import { joinCard } from "@/lib/domain/cards";
+import { consentWording } from "@/lib/domain/consent";
+import { maskEmail, parseJoinForm, type JoinFieldErrors } from "@/lib/validation/join";
 import { readCardCookie, setCardCookie } from "@/lib/cookies/card-cookie";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { sendCardLinkEmail } from "@/lib/email/send";
@@ -18,7 +20,10 @@ async function clientIp(): Promise<string> {
   return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "unknown").trim();
 }
 
-/** Reuse the visitor's existing card for this shop (cookie) or create a new one; always sets the cookie. */
+/**
+ * The visitor's existing card for this shop (cookie). New cards are only made through the sign-up form
+ * (joinShop), so without a card this sends the visitor back to it.
+ */
 export async function getOrCreateCard(slug: string): Promise<{ cardId: string; shopId: string; reused: boolean }> {
   const shop = await getShopBySlug(db, slug);
   if (!shop) redirect("/");
@@ -27,12 +32,65 @@ export async function getOrCreateCard(slug: string): Promise<{ cardId: string; s
     await setCardCookie(shop.id, existing);
     return { cardId: existing, shopId: shop.id, reused: true };
   }
-  const ip = await clientIp();
-  const rl = await checkRateLimit(db, `card_create:${ip}`, 30, 60 * 60_000);
-  if (!rl.allowed) redirect(`/${slug}?error=rate_limited`);
-  const { card } = await createCard(db, shop.id);
-  await setCardCookie(shop.id, card.id);
-  return { cardId: card.id, shopId: shop.id, reused: false };
+  redirect(`/${slug}`);
+}
+
+export type JoinState = {
+  errors?: JoinFieldErrors;
+  /** Form-level problem (rate limit, email failure). */
+  error?: string;
+  /** Set when the email already had a card: we emailed its link to this (masked) address. */
+  sentTo?: string;
+  /** Echo of what was typed, so a failed submit doesn't wipe the form. */
+  values?: { firstName: string; email: string; birthMonth: string; birthDay: string; marketing: boolean };
+};
+
+/** Sign-up form: create the card (or email the existing one's link), then open the chosen wallet. */
+export async function joinShop(slug: string, then: string | undefined, token: string | undefined, _prev: JoinState, formData: FormData): Promise<JoinState> {
+  const shop = await getShopBySlug(db, slug);
+  if (!shop) redirect("/");
+  const values = {
+    firstName: String(formData.get("firstName") ?? ""),
+    email: String(formData.get("email") ?? ""),
+    birthMonth: String(formData.get("birthMonth") ?? ""),
+    birthDay: String(formData.get("birthDay") ?? ""),
+    marketing: formData.get("marketing") === "on",
+  };
+  const parsed = parseJoinForm(formData);
+  if (!parsed.ok) return { errors: parsed.errors, values };
+  const f = parsed.data;
+
+  const rl = await checkRateLimit(db, `card_create:${await clientIp()}`, 30, 60 * 60_000);
+  if (!rl.allowed) return { error: "Too many sign-ups from this network. Try again later.", values };
+
+  const r = await joinCard(db, shop.id, {
+    firstName: f.firstName,
+    email: f.email,
+    birthMonth: f.birthMonth,
+    birthDay: f.birthDay,
+    marketingOptIn: f.marketingOptIn,
+    wording: { terms: consentWording("terms", shop.name), marketing: consentWording("marketing", shop.name) },
+  });
+
+  if (r.status === "existing") {
+    // Never hand an existing card to whoever typed the email: send the link to the inbox instead.
+    const lim = await checkRateLimit(db, `backup:${r.card.id}`, 3, 60 * 60_000);
+    if (lim.allowed) {
+      try {
+        await sendCardLinkEmail(f.email, publicShop(shop), `${getEnv().NEXT_PUBLIC_APP_URL}/${shop.slug}/card/${r.card.id}`);
+      } catch (e) {
+        console.error("[email] existing-card link failed", e);
+        return { error: "You already have a card here, but we couldn't email the link. Try again in a minute.", values };
+      }
+    }
+    track("card_join_existing", {}, { shopSlug: slug });
+    return { sentTo: maskEmail(f.email) };
+  }
+
+  await setCardCookie(shop.id, r.card.id);
+  track("card_issued", { platform: f.platform, reused: false, marketing_opt_in: f.marketingOptIn }, { shopSlug: slug });
+  const fallback = f.platform === "apple" ? `/api/cards/${r.card.id}/apple-pass` : f.platform === "google" ? `/api/cards/${r.card.id}/google-save` : `/${slug}/card/${r.card.id}`;
+  redirect(afterUrl(slug, r.card.id, then, token, fallback));
 }
 
 function afterUrl(slug: string, cardId: string, then: string | undefined, token: string | undefined, fallback: string): string {
@@ -79,7 +137,14 @@ export async function backupCardEmail(slug: string, cardId: string, _prev: Backu
   if (!card) return { error: "Card not found." };
   const rl = await checkRateLimit(db, `backup:${cardId}`, 3, 60 * 60_000);
   if (!rl.allowed) return { error: "Too many emails sent for this card. Try again later." };
-  await setCardEmail(db, shop.id, cardId, parsed.data);
+  try {
+    await setCardEmail(db, shop.id, cardId, parsed.data);
+  } catch (e) {
+    if ((e as { code?: string; cause?: { code?: string } })?.code === "23505" || (e as { cause?: { code?: string } })?.cause?.code === "23505") {
+      return { error: "That email is already linked to another card here." };
+    }
+    throw e;
+  }
   try {
     await sendCardLinkEmail(parsed.data, publicShop(shop), `${getEnv().NEXT_PUBLIC_APP_URL}/${shop.slug}/card/${cardId}`);
   } catch (e) {

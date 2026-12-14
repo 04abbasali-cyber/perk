@@ -43,7 +43,7 @@ export function buildLoyaltyObject(shop: Shop, card: Card, issuerId: string, app
     classId: googleClassId(shop, issuerId),
     state: "ACTIVE",
     accountId: card.shortCode,
-    accountName: "Perk member",
+    accountName: card.firstName ?? "Member",
     loyaltyPoints: { label: "Stamps", balance: { string: `${card.stamps} / ${shop.stampsRequired}` } },
     secondaryLoyaltyPoints: { label: "Rewards ready", balance: { int: card.pendingRewards.length } },
     barcode: { type: "QR_CODE", value: card.id, alternateText: card.shortCode },

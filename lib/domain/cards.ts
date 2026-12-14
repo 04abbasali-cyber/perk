@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { Db, DbOrTx, Tx } from "@/lib/db/client";
-import { cards, events, shops, type Card, type Event, type EventSource, type NewEvent, type Shop } from "@/lib/db/schema";
+import { cards, consents, events, shops, type Card, type Event, type EventSource, type NewCard, type NewEvent, type Shop } from "@/lib/db/schema";
 import { CardNotFound, CooldownActive, NoRewardAvailable, ShopNotFound } from "./errors";
 import { applyStamp } from "./tiers";
 import { generateShortCode, looksLikeShortCode, normalizeShortCode } from "@/lib/security/short-code";
@@ -42,21 +42,107 @@ function rewardEvent(shopId: string, cardId: string, who: Actor, reward: string,
   return { shopId, cardId, type: "reward_earned", delta: 0, source: who.source, actor: who.actor ?? null, note: reward, createdAt: now };
 }
 
+async function insertCardWithCode(tx: Tx, values: Omit<NewCard, "shortCode" | "appleAuthToken">): Promise<Card> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const shortCode = generateShortCode();
+    const existing = await tx.select({ id: cards.id }).from(cards).where(and(eq(cards.shopId, values.shopId), eq(cards.shortCode, shortCode)));
+    if (existing.length) continue;
+    const [card] = await tx.insert(cards).values({ ...values, shortCode, appleAuthToken: randomToken(24) }).returning();
+    return card;
+  }
+  throw new Error("Could not allocate a unique card code");
+}
+
 export async function createCard(db: Db, shopId: string, opts: { email?: string } = {}): Promise<MutationResult> {
   return db.transaction(async (tx) => {
     const [shop] = await tx.select({ id: shops.id }).from(shops).where(eq(shops.id, shopId));
     if (!shop) throw new ShopNotFound();
-    let card: Card | undefined;
-    for (let attempt = 0; attempt < 5 && !card; attempt++) {
-      const shortCode = generateShortCode();
-      const existing = await tx.select({ id: cards.id }).from(cards).where(and(eq(cards.shopId, shopId), eq(cards.shortCode, shortCode)));
-      if (existing.length) continue;
-      [card] = await tx.insert(cards).values({ shopId, shortCode, appleAuthToken: randomToken(24), email: opts.email ?? null }).returning();
-    }
-    if (!card) throw new Error("Could not allocate a unique card code");
+    const card = await insertCardWithCode(tx, { shopId, email: opts.email ?? null });
     const evs = await appendEvents(tx, [{ shopId, cardId: card.id, type: "card_created", delta: 0, source: "system" }]);
     return { card, events: evs };
   });
+}
+
+export type JoinInput = {
+  firstName: string;
+  email: string;
+  birthMonth?: number | null;
+  birthDay?: number | null;
+  marketingOptIn: boolean;
+  /** Exact checkbox wording shown, stored with the consent record. */
+  wording: { terms: string; marketing: string };
+};
+
+export type JoinResult =
+  | ({ status: "created" } & MutationResult)
+  /** A card already exists for this email. Nothing was changed: the caller should email its link, never hand it over. */
+  | { status: "existing"; card: Card };
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function isUniqueViolation(e: unknown): boolean {
+  const err = e as { code?: string; cause?: { code?: string } };
+  return err?.code === "23505" || err?.cause?.code === "23505";
+}
+
+async function findByEmail(db: DbOrTx, shopId: string, email: string): Promise<Card | null> {
+  const rows = await db.select().from(cards).where(and(eq(cards.shopId, shopId), eq(cards.email, email)));
+  return rows[0] ?? null;
+}
+
+/**
+ * Sign-up from the shop's QR page. New email: create the card with the shop's welcome stamps and log
+ * both consents (terms is always granted here; the form refuses to submit without it). Known email:
+ * change nothing and return the existing card so its owner can be emailed the link.
+ */
+export async function joinCard(db: Db, shopId: string, input: JoinInput, now: Date = new Date()): Promise<JoinResult> {
+  const email = normalizeEmail(input.email);
+  const before = await findByEmail(db, shopId, email);
+  if (before) return { status: "existing", card: before };
+  try {
+    return await db.transaction(async (tx) => {
+      const [shop] = await tx.select().from(shops).where(eq(shops.id, shopId));
+      if (!shop) throw new ShopNotFound();
+      let state = { stamps: 0, pendingRewards: [] as string[] };
+      const earned: string[] = [];
+      for (let i = 0; i < Math.max(0, shop.welcomeStamps); i++) {
+        const step = applyStamp(state, shop);
+        if (step.earned) earned.push(step.earned);
+        state = { stamps: step.stamps, pendingRewards: step.pendingRewards };
+      }
+      const card = await insertCardWithCode(tx, {
+        shopId,
+        email,
+        firstName: input.firstName.trim(),
+        birthMonth: input.birthMonth ?? null,
+        birthDay: input.birthDay ?? null,
+        stamps: state.stamps,
+        pendingRewards: state.pendingRewards,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const pending: NewEvent[] = [{ shopId, cardId: card.id, type: "card_created", delta: 0, source: "system", createdAt: now }];
+      if (shop.welcomeStamps > 0) {
+        pending.push({ shopId, cardId: card.id, type: "adjust", delta: shop.welcomeStamps, source: "system", note: "Welcome bonus", createdAt: now });
+      }
+      for (const label of earned) pending.push(rewardEvent(shopId, card.id, { source: "system" }, label, now));
+      const evs = await appendEvents(tx, pending);
+      await tx.insert(consents).values([
+        { shopId, cardId: card.id, kind: "terms", granted: true, wording: input.wording.terms, createdAt: now },
+        { shopId, cardId: card.id, kind: "marketing", granted: input.marketingOptIn, wording: input.wording.marketing, createdAt: now },
+      ]);
+      return { status: "created" as const, card, events: evs, rewardEarned: earned.length > 0, rewardsEarned: earned };
+    });
+  } catch (e) {
+    // Two sign-ups with the same email at once: the loser sees the winner's card.
+    if (isUniqueViolation(e)) {
+      const winner = await findByEmail(db, shopId, email);
+      if (winner) return { status: "existing", card: winner };
+    }
+    throw e;
+  }
 }
 
 /** Find a card by uuid or by short code, always scoped to the shop. */

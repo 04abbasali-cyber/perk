@@ -4,6 +4,8 @@ import { bonusStampPositions, rewardTiers } from "@/lib/domain/tiers";
 export type CardView = {
   id: string;
   shortCode: string;
+  /** Customer's first name, when they signed up through the form. */
+  firstName: string | null;
   stamps: number;
   stampsRequired: number;
   /** Every reward on the card, lowest threshold first (the last one resets the card). */
@@ -26,6 +28,7 @@ export function toCardView(shop: Pick<Shop, "stampsRequired" | "rewardText" | "r
   return {
     id: card.id,
     shortCode: card.shortCode,
+    firstName: card.firstName ?? null,
     stamps: card.stamps,
     stampsRequired: shop.stampsRequired,
     tiers: rewardTiers(shop),

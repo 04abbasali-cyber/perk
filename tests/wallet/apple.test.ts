@@ -26,6 +26,11 @@ describe("buildPassJson", () => {
     expect(tiered.storeCard.auxiliaryFields[0].value).toBe("Free coffee · Free gelato");
     expect(tiered.storeCard.backFields.find((f) => f.key === "how")?.value).toContain("5 stamps: Free coffee · 10 stamps: Free gelato");
   });
+  it("shows the member's first name only when there is one", () => {
+    expect(buildPassJson(shop, card, opts).storeCard.secondaryFields.map((f) => f.key)).toEqual(["reward"]);
+    const named = buildPassJson(shop, { ...card, firstName: "Ali" }, opts);
+    expect(named.storeCard.secondaryFields[0]).toEqual({ key: "name", label: "MEMBER", value: "Ali" });
+  });
   it("hexToRgb falls back on bad input", () => {
     expect(hexToRgb("nope")).toBe("rgb(31,31,31)");
   });

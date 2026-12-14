@@ -9,7 +9,9 @@ import { detectPlatform } from "@/lib/ua";
 import { StampGrid } from "@/components/stamp-grid";
 import { WalletButtons } from "@/components/wallet-buttons";
 import { ShopHeader } from "./shop-header";
-import { issueApple, issueGoogle, issueWeb } from "./actions";
+import { issueApple, issueGoogle, joinShop } from "./actions";
+import { JoinForm } from "./join-form";
+import { consentWording } from "@/lib/domain/consent";
 import { bonusStampPositions, rewardTiers, statusLine } from "@/lib/domain/tiers";
 import { brandGradient } from "@/lib/color";
 import { getEnv } from "@/lib/env";
@@ -30,11 +32,12 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
   const bonus = tiers.slice(0, -1);
   const cookieCard = await readCardCookie(shop.id);
   const existing = cookieCard ? await getCard(db, shop.id, cookieCard) : null;
-  const stamps = existing?.stamps ?? 0;
+  // New visitors see the head start they'll get; returning ones see their real count.
+  const stamps = existing?.stamps ?? Math.min(shop.welcomeStamps, shop.stampsRequired - 1);
 
   const onApple = issueApple.bind(null, slug, then, token);
   const onGoogle = issueGoogle.bind(null, slug, then, token);
-  const onWeb = issueWeb.bind(null, slug, then, token);
+  const onJoin = joinShop.bind(null, slug, then, token);
 
   return (
     <main className="mx-auto flex w-full max-w-[430px] flex-1 flex-col px-5 pb-7 pt-10">
@@ -80,11 +83,13 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
       ) : (
         <>
           <div className="flex flex-col gap-2.5">
-            <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Add your card in one tap</h1>
-            <p className="text-[15px] leading-[1.55] text-ink-soft [text-wrap:pretty]">No sign-up needed. It lives in your phone&rsquo;s wallet and updates every time you get a stamp.</p>
+            <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Get your card</h1>
+            <p className="text-[15px] leading-[1.55] text-ink-soft [text-wrap:pretty]">
+              {shop.welcomeStamps > 0 ? `Starts with ${shop.welcomeStamps} free stamps. ` : ""}It lives in your phone&rsquo;s wallet and updates every time you get a stamp. No app needed.
+            </p>
           </div>
           <div className="pt-[22px]">
-            <WalletButtons platform={platform} onApple={onApple} onGoogle={onGoogle} onWeb={onWeb} layout="stack" />
+            <JoinForm action={onJoin} platform={platform} termsLabel={consentWording("terms", shop.name)} marketingLabel={consentWording("marketing", shop.name)} />
           </div>
         </>
       )}

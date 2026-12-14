@@ -36,7 +36,10 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
       // The strip image is the stamp grid; header carries the count so nothing overlays the strip.
       headerFields: [{ key: "stamps", label: "STAMPS", value: `${card.stamps}/${shop.stampsRequired}` }],
       primaryFields: [],
-      secondaryFields: [{ key: "reward", label: "REWARD", value: shop.rewardText }],
+      secondaryFields: [
+        ...(card.firstName ? [{ key: "name", label: "MEMBER", value: card.firstName }] : []),
+        { key: "reward", label: "REWARD", value: shop.rewardText },
+      ],
       auxiliaryFields: card.pendingRewards.length > 0 ? [{ key: "ready", label: "READY TO REDEEM", value: summarizeRewards(card.pendingRewards) }] : [],
       backFields: [
         { key: "shop", label: "Shop", value: shop.name },

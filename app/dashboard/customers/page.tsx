@@ -25,7 +25,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/dashbo
           <p className="text-ink-soft">Every card, most recent visit first. Click a row to see history or fix a stamp.</p>
         </div>
         <form className="w-full sm:w-72">
-          <Input name="q" defaultValue={q} placeholder="Search by card code or email" aria-label="Search customers" />
+          <Input name="q" defaultValue={q} placeholder="Search by name, email or card code" aria-label="Search customers" />
         </form>
       </div>
 
@@ -37,7 +37,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/dashbo
             <table className="w-full text-sm">
               <thead className="bg-cream text-left text-xs uppercase tracking-wide text-ink-muted">
                 <tr>
-                  <th className="px-3 py-3 font-medium sm:px-4">Card</th>
+                  <th className="px-3 py-3 font-medium sm:px-4">Customer</th>
                   <th className="hidden px-4 py-3 font-medium sm:table-cell">Email</th>
                   <th className="px-3 py-3 font-medium sm:px-4">Stamps</th>
                   <th className="px-3 py-3 font-medium sm:px-4">Rewards</th>
@@ -47,7 +47,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/dashbo
               </thead>
               <tbody className="divide-y divide-line">
                 {items.map((c) => (
-                  <CustomerRow key={c.id} card={{ id: c.id, shortCode: c.shortCode, email: c.email, stamps: c.stamps, pendingRewards: c.pendingRewards, lastStampedAt: c.lastStampedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString() }} shop={{ stampsRequired: shop.stampsRequired, brandColor: shop.brandColor, stampStyle: shop.stampStyle, milestones: bonusStampPositions(shop) }} />
+                  <CustomerRow key={c.id} card={{ id: c.id, shortCode: c.shortCode, firstName: c.firstName, email: c.email, stamps: c.stamps, pendingRewards: c.pendingRewards, lastStampedAt: c.lastStampedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString() }} shop={{ stampsRequired: shop.stampsRequired, brandColor: shop.brandColor, stampStyle: shop.stampStyle, milestones: bonusStampPositions(shop) }} />
                 ))}
               </tbody>
             </table>

@@ -9,7 +9,7 @@ import { EventBadge, SOURCE_LABELS } from "@/components/event-badge";
 import type { EventType, StampStyle } from "@/lib/db/schema";
 import { pendingRewardsLabel } from "@/components/reward-tiers";
 
-export type RowCard = { id: string; shortCode: string; email: string | null; stamps: number; pendingRewards: string[]; lastStampedAt: string | null; createdAt: string };
+export type RowCard = { id: string; shortCode: string; firstName: string | null; email: string | null; stamps: number; pendingRewards: string[]; lastStampedAt: string | null; createdAt: string };
 export type RowShop = { stampsRequired: number; brandColor: string; stampStyle: StampStyle; milestones: number[] };
 type Hist = Awaited<ReturnType<typeof cardHistory>>;
 
@@ -21,9 +21,10 @@ export function CustomerRow({ card, shop }: { card: RowCard; shop: RowShop }) {
   return (
     <>
       <tr className="cursor-pointer hover:bg-cream/60" onClick={() => setOpen((o) => !o)}>
-        <td className="px-3 py-3 font-mono sm:px-4">
-          {card.shortCode}
-          <span className="block truncate font-sans text-xs font-normal text-ink-muted sm:hidden">{card.email ?? "No email"}</span>
+        <td className="px-3 py-3 sm:px-4">
+          <span className="block font-medium">{card.firstName ?? <span className="font-normal text-ink-muted">No name</span>}</span>
+          <span className="block font-mono text-xs text-ink-muted">{card.shortCode}</span>
+          <span className="block truncate text-xs font-normal text-ink-muted sm:hidden">{card.email ?? "No email"}</span>
         </td>
         <td className="hidden px-4 py-3 text-ink-soft sm:table-cell">{card.email ?? <span className="text-ink-muted">None</span>}</td>
         <td className="px-3 py-3 tabular-nums sm:px-4">

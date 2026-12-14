@@ -22,6 +22,8 @@ describe("google wallet builders", () => {
     expect(o.secondaryLoyaltyPoints.balance.int).toBe(1);
     expect(o.textModulesData).toEqual([{ id: "reward", header: "Reward", body: "10 stamps: Free coffee" }, { id: "ready", header: "Ready to redeem", body: "Free coffee" }]);
     expect(o.barcode).toEqual({ type: "QR_CODE", value: "card-1", alternateText: "ABCD2345" });
+    expect(o.accountName).toBe("Member");
+    expect(buildLoyaltyObject(shop, { ...card, firstName: "Ali" }, "ISS", "https://perk.app").accountName).toBe("Ali");
     expect(o.linksModuleData.uris[0].uri).toBe("https://perk.app/cafe/card/card-1");
   });
   it("save JWT verifies and carries the object", async () => {

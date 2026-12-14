@@ -60,7 +60,8 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
         <section className="rounded-3xl border border-line bg-paper p-5">
           <div className="flex items-start justify-between">
             <div>
-              <p className="font-mono text-lg tracking-[0.2em]">{card.shortCode.slice(0, 4)}-{card.shortCode.slice(4)}</p>
+              {card.firstName && <p className="text-2xl font-semibold tracking-[-0.01em]">{card.firstName}</p>}
+              <p className={card.firstName ? "font-mono text-sm tracking-[0.2em] text-ink-muted" : "font-mono text-lg tracking-[0.2em]"}>{card.shortCode.slice(0, 4)}-{card.shortCode.slice(4)}</p>
               <p className="text-sm text-ink-soft">{card.lastStampedAt ? `Last stamp ${new Date(card.lastStampedAt).toLocaleString()}` : "New card"}</p>
             </div>
             <p className="text-3xl font-semibold">{card.stamps}<span className="text-base text-ink-muted"> / {card.stampsRequired}</span></p>

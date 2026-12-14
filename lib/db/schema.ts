@@ -1,5 +1,5 @@
 import {
-  pgTable, text, uuid, integer, timestamp, bigserial, primaryKey, uniqueIndex, index, jsonb,
+  pgTable, text, uuid, integer, timestamp, bigserial, primaryKey, uniqueIndex, index, jsonb, boolean,
 } from "drizzle-orm/pg-core";
 import type { AdapterAccountType } from "next-auth/adapters";
 
@@ -28,6 +28,8 @@ export const shops = pgTable("shops", {
   stampStyle: text("stamp_style", { enum: STAMP_STYLES }).notNull().default("check"),
   stampMode: text("stamp_mode", { enum: STAMP_MODES }).notNull().default("barista"),
   customerScanCooldownMin: integer("customer_scan_cooldown_min").notNull().default(15),
+  /** Stamps a brand-new card starts with (head start makes people far likelier to finish). */
+  welcomeStamps: integer("welcome_stamps").notNull().default(2),
   programType: text("program_type", { enum: ["stamps"] }).notNull().default("stamps"),
   staffPin: text("staff_pin").notNull(),
   staffPinVersion: integer("staff_pin_version").notNull().default(1),
@@ -60,8 +62,14 @@ export const cards = pgTable(
     shortCode: text("short_code").notNull(),
     stamps: integer("stamps").notNull().default(0),
     /** Banked, unredeemed reward labels in the order they were earned. */
+    /** @deprecated Legacy counter kept by 0001 for rolling deploys; read pendingRewards instead. */
+    rewardsAvailable: integer("rewards_available").notNull().default(0),
     pendingRewards: jsonb("pending_rewards").$type<string[]>().notNull().default([]),
     email: text("email"),
+    firstName: text("first_name"),
+    /** Optional birthday, month and day only (no year). */
+    birthMonth: integer("birth_month"),
+    birthDay: integer("birth_day"),
     appleAuthToken: text("apple_auth_token").notNull(),
     googleObjectId: text("google_object_id"),
     lastStampedAt: timestamp("last_stamped_at", { withTimezone: true }),
@@ -70,6 +78,8 @@ export const cards = pgTable(
   },
   (t) => [
     uniqueIndex("cards_shop_short_code").on(t.shopId, t.shortCode),
+    /** One card per email per shop (emails are stored lowercased; NULLs don't collide). */
+    uniqueIndex("cards_shop_email").on(t.shopId, t.email),
     index("cards_shop_last_stamped").on(t.shopId, t.lastStampedAt),
   ],
 );
@@ -96,6 +106,27 @@ export const events = pgTable(
     index("events_shop_created").on(t.shopId, t.createdAt),
     index("events_card_created").on(t.cardId, t.createdAt),
   ],
+);
+
+export const CONSENT_KINDS = ["terms", "marketing"] as const;
+export type ConsentKind = (typeof CONSENT_KINDS)[number];
+
+/**
+ * Append-only consent log. Every sign-up writes one row per checkbox with the exact wording shown,
+ * whether it was ticked, and when. The latest row per (card, kind) is the current state.
+ */
+export const consents = pgTable(
+  "consents",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    shopId: uuid("shop_id").notNull().references(() => shops.id, { onDelete: "cascade" }),
+    cardId: uuid("card_id").notNull().references(() => cards.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: CONSENT_KINDS }).notNull(),
+    granted: boolean("granted").notNull(),
+    wording: text("wording").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("consents_card_kind_created").on(t.cardId, t.kind, t.createdAt)],
 );
 
 export const walletRegistrations = pgTable(
@@ -164,5 +195,7 @@ export type Card = typeof cards.$inferSelect;
 export type NewCard = typeof cards.$inferInsert;
 export type Event = typeof events.$inferSelect;
 export type NewEvent = typeof events.$inferInsert;
+export type Consent = typeof consents.$inferSelect;
+export type NewConsent = typeof consents.$inferInsert;
 export type Owner = typeof owners.$inferSelect;
 export type WalletRegistration = typeof walletRegistrations.$inferSelect;
