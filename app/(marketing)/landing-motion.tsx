@@ -29,7 +29,7 @@ export function LandingMotion() {
         if (!motion) return;
 
         // Smooth scroll, driven by GSAP's clock so scrubbed scenes stay in step.
-        lenis = new Lenis({ anchors: { offset: -80 }, lerp: 0.12 });
+        lenis = new Lenis({ anchors: { offset: -80 }, lerp: 0.12, allowNestedScroll: true });
         lenis.on("scroll", ScrollTrigger.update);
         tick = (t: number) => lenis?.raf(t * 1000);
         gsap.ticker.add(tick);
@@ -199,6 +199,12 @@ export function LandingMotion() {
               gsap.to(nodes, { y: 0, autoAlpha: 1, duration: 0.7, ease: "back.out(1.6)", stagger: 0.18, delay: 0.15 });
             },
           });
+        }
+
+        /* ── Card styles: dealt in from the right like cards onto a table. ── */
+        const styles = one("[data-styles]");
+        if (styles) {
+          gsap.from(q(".pl-styles-item", styles), { x: 80, rotation: 6, autoAlpha: 0, duration: 0.8, ease: "back.out(1.4)", stagger: 0.07, scrollTrigger: { trigger: styles, start: "top 82%", once: true } });
         }
 
         /* ── Lock screen: the stamp buzzes in, the reward lands on top, the junk gets slashed and swiped away. ── */

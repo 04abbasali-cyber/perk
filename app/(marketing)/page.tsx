@@ -4,6 +4,7 @@ import { PunchlineMark } from "@/components/punchline-mark";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { WalletCard, FakeQr, CupGlyph } from "./wallet-card";
 import { LandingMotion } from "./landing-motion";
+import { CardStyles } from "./card-styles";
 import "./marketing.css";
 
 const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", axes: ["opsz", "SOFT"], style: ["normal", "italic"] });
@@ -253,6 +254,8 @@ export default function MarketingPage() {
               <p>Ten minutes. One PIN, one big button. That&rsquo;s the whole job.</p>
             </li>
           </ol>
+
+          <CardStyles />
 
         </section>
 

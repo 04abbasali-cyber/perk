@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 /**
  * A Maple & Bean wallet pass, drawn in HTML so the landing page can stamp it live.
  * The café's colours, not ours: Punchline only signs the bottom edge, as on a real pass.
@@ -5,14 +7,19 @@
 
 const STAMP_TILT = [-8, 5, -3, 9, -6, 4, -10, 7, -4, 0];
 
-export function WalletCard({ stamps, member = "Maya", id, flip = false }: { stamps: number; member?: string; id?: string; flip?: boolean }) {
+export type CardTheme = { name: string; initials: string; reward: string; bg: string; bg2: string; text: string; ink: string };
+
+export const MAPLE: CardTheme = { name: "Maple & Bean", initials: "M&B", reward: "Any drink, on us", bg: "#3e2a20", bg2: "#2f1f17", text: "#f4e9d6", ink: "#e6c393" };
+
+export function WalletCard({ stamps, member = "Maya", id, flip = false, theme = MAPLE }: { stamps: number; member?: string; id?: string; flip?: boolean; theme?: CardTheme }) {
+  const vars = { "--mb": theme.bg, "--mb-2": theme.bg2, "--mb-cream": theme.text, "--mb-latte": theme.ink } as CSSProperties;
   return (
-    <div className="pl-card" data-card={id} aria-label={`Example Maple & Bean stamp card with ${stamps} of 10 stamps`} role="img">
+    <div className="pl-card" style={vars} data-card={id} aria-label={`Example ${theme.name} stamp card with ${stamps} of 10 stamps`} role="img">
       <div className="pl-card-inner" data-card-inner>
         <div className="pl-card-face pl-card-front">
           <div className="pl-card-top">
-            <span className="pl-card-logo" aria-hidden>M&amp;B</span>
-            <span className="pl-card-name">Maple &amp; Bean</span>
+            <span className="pl-card-logo" aria-hidden>{theme.initials}</span>
+            <span className="pl-card-name">{theme.name}</span>
             <span className="pl-card-count">
               <small>Stamps</small>
               <b><span data-count>{stamps}</span>/10</b>
@@ -29,7 +36,7 @@ export function WalletCard({ stamps, member = "Maya", id, flip = false }: { stam
             ))}
           </ol>
           <div className="pl-card-fields">
-            <div><small>Reward</small><b>Any drink, on us</b></div>
+            <div><small>Reward</small><b>{theme.reward}</b></div>
             <div><small>Member</small><b>{member}</b></div>
           </div>
           <div className="pl-card-qr">
@@ -39,7 +46,7 @@ export function WalletCard({ stamps, member = "Maya", id, flip = false }: { stam
         </div>
         {flip ? (
           <div className="pl-card-face pl-card-back" aria-hidden>
-            <span className="pl-card-logo">M&amp;B</span>
+            <span className="pl-card-logo">{theme.initials}</span>
             <p className="pl-back-kicker">10 of 10</p>
             <p className="pl-back-title">Free drink ready.</p>
             <p className="pl-back-body">Show this card at the counter. Your next card starts right after.</p>
