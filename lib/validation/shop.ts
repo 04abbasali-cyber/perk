@@ -1,11 +1,18 @@
 import { z } from "zod";
 import { isValidSlug } from "@/lib/slug";
-import { STAMP_STYLES } from "@/lib/db/schema";
+import { CARD_PATTERNS, STAMP_LOOKS, STAMP_STYLES } from "@/lib/db/schema";
 import { parseCoordinates } from "@/lib/wallet/nearby";
 
 export const MAX_BONUS_TIERS = 3;
 
 const rewardLabel = z.string().trim().min(2, "Describe the reward").max(80, "Keep it under 80 characters");
+
+/** Stamp ink from a form: blank means auto (null). */
+const stampColorField = z
+  .string()
+  .optional()
+  .transform((v) => (v && v.trim() ? v.trim().toLowerCase() : null))
+  .refine((v) => v === null || /^#[0-9a-f]{6}$/.test(v), "Pick a stamp colour");
 
 const bonusTier = z.object({ stamps: z.coerce.number().int().min(1), reward: rewardLabel });
 
@@ -30,6 +37,10 @@ export const shopSettingsSchema = z
     rewardText: rewardLabel,
     rewardTiers: rewardTiersField,
     stampStyle: z.enum(STAMP_STYLES).default("check"),
+    pattern: z.enum(CARD_PATTERNS).default("none"),
+    stampLook: z.enum(STAMP_LOOKS).default("classic"),
+    stampColor: stampColorField,
+    removeCover: z.string().optional().transform((v) => v === "1"),
     stampMode: z.enum(["barista", "customer"]),
     customerScanCooldownMin: z.coerce.number().int().min(1).max(1440),
     welcomeStamps: z.coerce.number().int().min(0).max(5).optional(),
@@ -48,7 +59,7 @@ export const shopSettingsSchema = z
       seen.add(t.stamps);
     }
   })
-  .transform(({ coordinates, nearbyText, ...v }) => {
+  .transform(({ coordinates, nearbyText, removeCover, ...v }) => {
     const at = parseCoordinates(coordinates);
     return {
       ...v,
@@ -56,6 +67,7 @@ export const shopSettingsSchema = z
       latitude: at?.latitude ?? null,
       longitude: at?.longitude ?? null,
       nearbyText: nearbyText || null,
+      ...(removeCover ? { coverUrl: null } : {}),
     };
   });
 
@@ -66,6 +78,9 @@ export const onboardingSchema = z
     stampsRequired: z.coerce.number().int().min(3, "At least 3 stamps").max(30, "At most 30 stamps"),
     rewardText: rewardLabel,
     stampStyle: z.enum(STAMP_STYLES).default("cup"),
+    pattern: z.enum(CARD_PATTERNS).default("none"),
+    stampLook: z.enum(STAMP_LOOKS).default("classic"),
+    stampColor: stampColorField,
     welcomeStamps: z.coerce.number().int().min(0).max(5).default(2),
     stampMode: z.enum(["barista", "customer"]),
     customerScanCooldownMin: z.coerce.number().int().min(1).max(1440).default(15),
@@ -101,6 +116,7 @@ export function formToObject(formData: FormData, keys: string[]): Record<string,
 }
 
 export const ONBOARDING_KEYS = ["name", "brandColor", "stampsRequired", "rewardText", "stampMode", "customerScanCooldownMin"];
-export const SETTINGS_KEYS = [...ONBOARDING_KEYS, "rewardTiers", "stampStyle", "welcomeStamps", "nearbyAlerts", "coordinates", "nearbyText"];
+const LOOK_KEYS = ["stampStyle", "pattern", "stampLook", "stampColor"];
+export const SETTINGS_KEYS = [...ONBOARDING_KEYS, ...LOOK_KEYS, "removeCover", "rewardTiers", "welcomeStamps", "nearbyAlerts", "coordinates", "nearbyText"];
 /** Fields the /start flow and onboarding post. */
-export const SETUP_KEYS = [...ONBOARDING_KEYS, "stampStyle", "welcomeStamps", "slug"];
+export const SETUP_KEYS = [...ONBOARDING_KEYS, ...LOOK_KEYS, "welcomeStamps", "slug"];

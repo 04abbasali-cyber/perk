@@ -7,7 +7,7 @@ export const STAMP_MODES = ["barista", "customer"] as const;
 export type StampMode = (typeof STAMP_MODES)[number];
 
 /** Visual template for the stamp cells (web card, staff scanner, Apple Wallet strip). */
-export const STAMP_STYLES = ["check", "star", "heart", "cup"] as const;
+export const STAMP_STYLES = ["check", "star", "heart", "cup", "bean", "croissant", "donut", "cookie", "cake", "icecream", "leaf", "sparkle", "flower", "sun", "moon", "paw", "smile"] as const;
 export type StampStyle = (typeof STAMP_STYLES)[number];
 
 /**
@@ -15,6 +15,14 @@ export type StampStyle = (typeof STAMP_STYLES)[number];
  * on a 10-stamp card whose final reward (stamps_required / reward_text) is a gelato.
  */
 export type RewardTier = { stamps: number; reward: string };
+
+/** Background art behind the stamps. Drawn tone-on-tone in the card colour. */
+export const CARD_PATTERNS = ["none", "dots", "stripes", "gingham", "waves", "terrazzo", "beans", "confetti"] as const;
+export type CardPattern = (typeof CARD_PATTERNS)[number];
+
+/** How the stamps sit on the card: on a paper panel, as rubber-stamp ink, or straight on the art. */
+export const STAMP_LOOKS = ["classic", "inked", "floating"] as const;
+export type StampLook = (typeof STAMP_LOOKS)[number];
 
 export const shops = pgTable("shops", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -26,6 +34,12 @@ export const shops = pgTable("shops", {
   rewardText: text("reward_text").notNull().default("Free coffee"),
   rewardTiers: jsonb("reward_tiers").$type<RewardTier[]>().notNull().default([]),
   stampStyle: text("stamp_style", { enum: STAMP_STYLES }).notNull().default("check"),
+  pattern: text("pattern", { enum: CARD_PATTERNS }).notNull().default("none"),
+  stampLook: text("stamp_look", { enum: STAMP_LOOKS }).notNull().default("classic"),
+  /** Stamp ink. Null picks one that reads on the card. */
+  stampColor: text("stamp_color"),
+  /** Optional photo behind the stamps (wallet strip / Google hero). Replaces the pattern. */
+  coverUrl: text("cover_url"),
   stampMode: text("stamp_mode", { enum: STAMP_MODES }).notNull().default("barista"),
   customerScanCooldownMin: integer("customer_scan_cooldown_min").notNull().default(15),
   /** Stamps a brand-new card starts with (head start makes people far likelier to finish). */
@@ -55,6 +69,10 @@ export type ShopDraftData = {
   name: string;
   brandColor: string;
   stampStyle: StampStyle;
+  /** Added later; older drafts don't have them. */
+  pattern?: CardPattern;
+  stampLook?: StampLook;
+  stampColor?: string | null;
   stampsRequired: number;
   rewardText: string;
   welcomeStamps: number;

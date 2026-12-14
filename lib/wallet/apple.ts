@@ -3,9 +3,10 @@ import type { Card, Shop } from "@/lib/db/schema";
 import { getEnv, pemFromEnv } from "@/lib/env";
 import type { PassArtifact, WalletProvider } from "./types";
 import { defaultAsset, shopLogoSet } from "./assets";
-import { renderStripPng } from "./strip-image";
+import { renderCardArtPng } from "./strip-image";
+import { readableOn } from "@/lib/color";
 import { pushToCard } from "./apns";
-import { bonusStampPositions, describeTiers, summarizeRewards } from "@/lib/domain/tiers";
+import { describeTiers, summarizeRewards } from "@/lib/domain/tiers";
 import { nearbyLocation, nearbyText } from "./nearby";
 
 export function hexToRgb(hex: string): string {
@@ -19,6 +20,8 @@ export type PassJsonOptions = { appUrl: string; passTypeId: string; teamId: stri
 /** Pure pass.json builder — the part worth unit-testing. */
 export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, teamId }: PassJsonOptions) {
   const near = nearbyLocation(shop);
+  // Text in a colour that reads on the card: light cards get dark text.
+  const fg = hexToRgb(readableOn(shop.brandColor));
   return {
     formatVersion: 1,
     passTypeIdentifier: passTypeId,
@@ -27,9 +30,9 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
     organizationName: shop.name,
     description: `${shop.name} loyalty card`,
     logoText: shop.name,
-    foregroundColor: "rgb(255,255,255)",
+    foregroundColor: fg,
     backgroundColor: hexToRgb(shop.brandColor),
-    labelColor: "rgb(255,255,255)",
+    labelColor: fg,
     webServiceURL: `${appUrl}/api/wallet/apple`,
     authenticationToken: card.appleAuthToken,
     sharingProhibited: true,
@@ -62,15 +65,14 @@ export function isAppleConfigured(): boolean {
 
 async function passFiles(shop: Shop, card: Card): Promise<Record<string, Buffer>> {
   const logos = await shopLogoSet(shop.logoUrl);
-  const stripOpts = { stamps: card.stamps, total: shop.stampsRequired, color: shop.brandColor, style: shop.stampStyle, milestones: bonusStampPositions(shop) };
   return {
     "icon.png": defaultAsset("icon.png"),
     "icon@2x.png": defaultAsset("icon@2x.png"),
     "icon@3x.png": defaultAsset("icon@3x.png"),
     ...logos,
-    "strip.png": await renderStripPng({ ...stripOpts, scale: 1 }),
-    "strip@2x.png": await renderStripPng({ ...stripOpts, scale: 2 }),
-    "strip@3x.png": await renderStripPng({ ...stripOpts, scale: 3 }),
+    "strip.png": await renderCardArtPng(shop, card.stamps, { scale: 1 }),
+    "strip@2x.png": await renderCardArtPng(shop, card.stamps, { scale: 2 }),
+    "strip@3x.png": await renderCardArtPng(shop, card.stamps, { scale: 3 }),
   };
 }
 

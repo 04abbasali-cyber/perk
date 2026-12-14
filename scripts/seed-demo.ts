@@ -35,6 +35,7 @@ const SHOP = {
   stampsRequired: 10,
   welcomeStamps: 2,
   stampStyle: "cup" as const,
+  pattern: "beans" as const,
   stampMode: "barista" as const,
 };
 

@@ -48,10 +48,10 @@ export async function saveDraftAndSendLink(_prev: FlowState, formData: FormData)
     if (isDomainError(e)) return { errors: { email: e.message } };
     throw e;
   }
-  const { name, brandColor, stampStyle, stampsRequired, rewardText, welcomeStamps, slug, stampMode } = parsed.data;
-  await saveDraft(db, email.data, { name, brandColor, stampStyle, stampsRequired, rewardText, welcomeStamps, slug, stampMode });
+  const { name, brandColor, stampStyle, pattern, stampLook, stampColor, stampsRequired, rewardText, welcomeStamps, slug, stampMode } = parsed.data;
+  await saveDraft(db, email.data, { name, brandColor, stampStyle, pattern, stampLook, stampColor, stampsRequired, rewardText, welcomeStamps, slug, stampMode });
   await signIn("resend", { email: email.data, redirectTo: "/onboarding", redirect: false });
-  track("design_saved", { stamps: stampsRequired, style: stampStyle }, { shopSlug: slug, distinctId: email.data });
+  track("design_saved", { stamps: stampsRequired, style: stampStyle, pattern, look: stampLook }, { shopSlug: slug, distinctId: email.data });
   return { sentTo: email.data };
 }
 

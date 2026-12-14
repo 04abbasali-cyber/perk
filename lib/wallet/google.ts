@@ -51,6 +51,11 @@ export function buildLoyaltyObject(shop: Shop, card: Card, issuerId: string, app
     loyaltyPoints: { label: "Stamps", balance: { string: `${card.stamps} / ${shop.stampsRequired}` } },
     secondaryLoyaltyPoints: { label: "Rewards ready", balance: { int: card.pendingRewards.length } },
     barcode: { type: "QR_CODE", value: card.id, alternateText: card.shortCode },
+    // The same card art as Apple's strip. Versioned so Google re-fetches when stamps or the design change.
+    heroImage: {
+      sourceUri: { uri: `${appUrl}/api/cards/${card.id}/art?v=${card.stamps}-${shop.updatedAt ? new Date(shop.updatedAt).getTime() : 0}` },
+      contentDescription: { defaultValue: { language: "en", value: `${card.stamps} of ${shop.stampsRequired} stamps` } },
+    },
     textModulesData: [
       { id: "reward", header: "Reward", body: describeTiers(shop) },
       ...(card.pendingRewards.length > 0 ? [{ id: "ready", header: "Ready to redeem", body: summarizeRewards(card.pendingRewards) }] : []),

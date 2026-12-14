@@ -9,7 +9,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { CardDesigner } from "@/components/card-designer/designer";
 import type { CardDesign } from "@/lib/card-design";
 import { LogoInput } from "@/components/logo-input";
-import type { RewardTier, StampStyle } from "@/lib/db/schema";
+import type { CardPattern, RewardTier, StampLook, StampStyle } from "@/lib/db/schema";
 import { MAX_BONUS_TIERS } from "@/lib/validation/shop";
 
 type ShopSettings = {
@@ -19,6 +19,10 @@ type ShopSettings = {
   rewardText: string;
   rewardTiers: RewardTier[];
   stampStyle: StampStyle;
+  pattern: CardPattern;
+  stampLook: StampLook;
+  stampColor: string | null;
+  coverUrl: string | null;
   welcomeStamps: number;
   stampMode: "barista" | "customer";
   customerScanCooldownMin: number;
@@ -30,7 +34,11 @@ type ShopSettings = {
 
 export function SettingsForm({ shop }: { shop: ShopSettings }) {
   const [state, action, pending] = useActionState<SettingsState, FormData>(saveSettings, {});
-  const [design, setDesign] = useState<CardDesign>({ name: shop.name, brandColor: shop.brandColor, stampStyle: shop.stampStyle, stampsRequired: shop.stampsRequired, rewardText: shop.rewardText, welcomeStamps: shop.welcomeStamps });
+  const [design, setDesign] = useState<CardDesign>({ name: shop.name, brandColor: shop.brandColor, stampStyle: shop.stampStyle, pattern: shop.pattern, stampLook: shop.stampLook, stampColor: shop.stampColor, stampsRequired: shop.stampsRequired, rewardText: shop.rewardText, welcomeStamps: shop.welcomeStamps });
+  // Photo behind the stamps: the saved one, a local preview of a new pick, or removed.
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [coverRemoved, setCoverRemoved] = useState(false);
+  const coverShown = coverPreview ?? (coverRemoved ? null : shop.coverUrl);
   const stamps = design.stampsRequired;
   const [tiers, setTiers] = useState<RewardTier[]>(shop.rewardTiers);
   const [mode, setMode] = useState(shop.stampMode);
@@ -57,7 +65,60 @@ export function SettingsForm({ shop }: { shop: ShopSettings }) {
           <CardTitle>Your card</CardTitle>
           <p className="mt-1 text-sm text-ink-muted">Changes reach every customer&rsquo;s card the next time their wallet refreshes. Raising the stamp count keeps everyone&rsquo;s progress; lowering it clamps cards already past the new total.</p>
         </div>
-        <CardDesigner value={design} onChange={setDesign} errors={e} logoUrl={shop.logoUrl} hiddenInputs>
+        <CardDesigner
+          value={design}
+          onChange={setDesign}
+          errors={e}
+          logoUrl={shop.logoUrl}
+          coverUrl={coverShown}
+          milestones={tiers.map((t) => t.stamps)}
+          hiddenInputs
+          photoSlot={
+            <div className="space-y-2 rounded-2xl border border-dashed border-line bg-paper p-3.5">
+              <input type="hidden" name="removeCover" value={coverRemoved && !coverPreview ? "1" : ""} />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium text-ink">Or use a photo</p>
+                  <p className="text-xs text-ink-muted">Your shopfront, your counter, your best latte. It goes behind the stamps.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="cursor-pointer rounded-full bg-accent-soft px-4 py-2 text-sm font-medium text-accent-strong hover:brightness-95">
+                    {coverShown ? "Change photo" : "Add a photo"}
+                    <input
+                      type="file"
+                      name="cover"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="sr-only"
+                      onChange={(ev) => {
+                        const f = ev.target.files?.[0];
+                        if (!f) return;
+                        if (f.size > 8 * 1024 * 1024) { ev.target.value = ""; alert("That photo is over 8 MB. Try a smaller one."); return; }
+                        setCoverPreview(URL.createObjectURL(f));
+                        setCoverRemoved(false);
+                      }}
+                    />
+                  </label>
+                  {coverShown && (
+                    <button
+                      type="button"
+                      className="rounded-full px-3 py-2 text-sm text-ink-soft hover:text-ink"
+                      onClick={(ev) => {
+                        const input = ev.currentTarget.parentElement?.querySelector<HTMLInputElement>('input[name="cover"]');
+                        if (input) input.value = "";
+                        setCoverPreview(null);
+                        setCoverRemoved(true);
+                      }}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+              {e.cover && <p className="text-sm text-danger">{e.cover}</p>}
+              {coverShown && design.stampLook !== "floating" && <p className="text-xs text-ink-muted">Tip: the Bold stamp style shows off more of your photo.</p>}
+            </div>
+          }
+        >
           <div className="space-y-2">
             <p className="text-sm font-semibold text-ink">Logo</p>
             <div className="flex items-center gap-3">

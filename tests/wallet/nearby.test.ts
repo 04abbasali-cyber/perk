@@ -7,7 +7,7 @@ import type { Card, Shop } from "@/lib/db/schema";
 
 const shop = {
   id: "11111111-1111-1111-1111-111111111111", slug: "cafe", name: "Maple & Bean", logoUrl: null, brandColor: "#3e2a20",
-  stampsRequired: 10, rewardText: "Any drink", rewardTiers: [], stampStyle: "cup", stampMode: "barista", customerScanCooldownMin: 15,
+  stampsRequired: 10, rewardText: "Any drink", rewardTiers: [], stampStyle: "cup", pattern: "none", stampLook: "classic", stampColor: null, coverUrl: null, stampMode: "barista", customerScanCooldownMin: 15,
   welcomeStamps: 2, programType: "stamps", staffPin: "123456", staffPinVersion: 1, qrSecret: "s", googleClassId: null,
   nearbyAlerts: false, latitude: 43.6532, longitude: -79.3832, nearbyText: null, createdAt: new Date(), updatedAt: new Date(),
 } as Shop;

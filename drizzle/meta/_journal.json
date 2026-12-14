@@ -36,6 +36,13 @@
       "when": 1797236812781,
       "tag": "0004_shop_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797271700071,
+      "tag": "0005_card_looks",
+      "breakpoints": true
     }
   ]
 }

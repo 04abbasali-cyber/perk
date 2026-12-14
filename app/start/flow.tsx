@@ -50,7 +50,8 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt }: Props) 
   // Progress in this browser only matters before there's a saved draft; a draft or preset seeds the rest.
   const [initial] = useState(() => {
     const stored = !signedIn ? readStored() : null;
-    if (stored && !seedFromUrl) return stored;
+    // Older saved progress predates some design fields; fill them from the defaults.
+    if (stored && !seedFromUrl) return { ...stored, design: { ...DEFAULT_DESIGN, ...stored.design } };
     const design = { ...DEFAULT_DESIGN, ...(seed?.design ?? {}), name: seed?.design.name || stored?.design.name || "" };
     return { design, slug: seed?.slug ?? "", slugTouched: Boolean(seed?.slug), mode: seed?.stampMode ?? "barista", step: startAt ?? 0 } satisfies Stored;
   });
@@ -97,7 +98,7 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt }: Props) 
     lastErrors.current = state.errors;
     const k = Object.keys(state.errors);
     const t = setTimeout(() => {
-      if (k.some((x) => ["name", "brandColor", "stampStyle", "stampsRequired", "rewardText", "welcomeStamps"].includes(x))) setStep(0);
+      if (k.some((x) => ["name", "brandColor", "stampStyle", "pattern", "stampLook", "stampColor", "stampsRequired", "rewardText", "welcomeStamps"].includes(x))) setStep(0);
       else if (k.includes("slug") || k.includes("stampMode")) setStep(1);
     }, 0);
     return () => clearTimeout(t);
@@ -124,6 +125,9 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt }: Props) 
       <input type="hidden" name="name" value={design.name} />
       <input type="hidden" name="brandColor" value={design.brandColor} />
       <input type="hidden" name="stampStyle" value={design.stampStyle} />
+      <input type="hidden" name="pattern" value={design.pattern} />
+      <input type="hidden" name="stampLook" value={design.stampLook} />
+      <input type="hidden" name="stampColor" value={design.stampColor ?? ""} />
       <input type="hidden" name="stampsRequired" value={design.stampsRequired} />
       <input type="hidden" name="rewardText" value={design.rewardText} />
       <input type="hidden" name="welcomeStamps" value={design.welcomeStamps} />

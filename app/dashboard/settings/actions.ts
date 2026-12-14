@@ -5,7 +5,7 @@ import { requireShop } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
 import { rotateQrSecret, rotateStaffPin, updateShopSettings } from "@/lib/db/queries/shops";
 import { fieldErrors, formToObject, shopSettingsSchema, SETTINGS_KEYS, type FieldErrors } from "@/lib/validation/shop";
-import { isStorageConfigured, uploadLogo } from "@/lib/storage/logos";
+import { isStorageConfigured, uploadCover, uploadLogo } from "@/lib/storage/logos";
 import { updateGoogleClass } from "@/lib/wallet/google";
 import { passContentChanged, scheduleShopWalletUpdate } from "@/lib/wallet";
 
@@ -22,7 +22,13 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
     if (!isStorageConfigured()) return { errors: { logo: "Logo uploads aren't configured on this server yet." } };
     try { logoUrl = await uploadLogo(shop.slug, logo); } catch (e) { return { errors: { logo: e instanceof Error ? e.message : "Upload failed" } }; }
   }
-  const updated = await updateShopSettings(db, shop.id, { ...parsed.data, ...(logoUrl ? { logoUrl } : {}) });
+  let coverUrl: string | undefined;
+  const cover = formData.get("cover");
+  if (cover instanceof File && cover.size > 0) {
+    if (!isStorageConfigured()) return { errors: { cover: "Photo uploads aren't configured on this server yet." } };
+    try { coverUrl = await uploadCover(shop.slug, cover); } catch (e) { return { errors: { cover: e instanceof Error ? e.message : "Upload failed" } }; }
+  }
+  const updated = await updateShopSettings(db, shop.id, { ...parsed.data, ...(logoUrl ? { logoUrl } : {}), ...(coverUrl ? { coverUrl } : {}) });
   const brandingChanged =
     updated.name !== shop.name || updated.brandColor !== shop.brandColor || updated.logoUrl !== shop.logoUrl ||
     updated.nearbyAlerts !== shop.nearbyAlerts || updated.latitude !== shop.latitude || updated.longitude !== shop.longitude;
