@@ -15,7 +15,7 @@ const BOT_RE = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|tele
 
 /**
  * The poster's QR / NFC link: scan, tap Add, done. On a phone this makes the card (or finds the one
- * this browser already has) and goes straight to the wallet; anywhere else it shows the shop page.
+ * this browser already has), then opens the card page, which adds it to the wallet; anywhere else it shows the shop page.
  */
 export async function GET(req: Request, ctx: RouteContext<"/[slug]/add">) {
   const { slug } = await ctx.params;
@@ -41,7 +41,9 @@ export async function GET(req: Request, ctx: RouteContext<"/[slug]/add">) {
   }
   await setCardCookie(shop.id, card.id);
   track("card_issued", { platform: wallet, reused, instant: true }, { shopSlug: slug });
-  return to(`/api/cards/${card.id}/${wallet === "apple" ? "apple-pass" : "google-save"}`);
+  // Land on the card page, which opens the pass itself: after Add, Safari is left showing the card and its
+  // "get your free stamps" box instead of a blank tab.
+  return to(`/${slug}/card/${card.id}?add=${wallet}`);
 }
 
 /** Never create anything for a HEAD probe. */
