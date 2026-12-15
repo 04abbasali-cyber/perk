@@ -6,6 +6,7 @@ import { AppleWalletBadge, GoogleWalletBadge } from "@/components/wallet-badges"
 import { Input, Select } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import type { JoinState } from "./actions";
+import { GoogleLink, OrDivider } from "@/components/google-button";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -17,13 +18,15 @@ type Props = {
   marketingLabel: string;
   /** Web card only: the wallet buttons live outside the form (one-tap /add). */
   webOnly?: boolean;
+  /** "Continue with Google" start link, when Google sign-in is on. */
+  googleHref?: string;
 };
 
 /**
  * Sign-up: first name, email, optional birthday, the terms box and a separate, unticked offers box.
  * The wallet badges are the submit buttons, so choosing a wallet both signs up and opens the pass.
  */
-export function JoinForm({ action, platform, termsLabel, marketingLabel, webOnly = false }: Props) {
+export function JoinForm({ action, platform, termsLabel, marketingLabel, webOnly = false, googleHref }: Props) {
   const [last, formAction, pending] = useActionState<JoinState, FormData>(action, {});
   // Errors from the last try shouldn't sit on screen while the corrected form is sending.
   const state: JoinState = pending ? { ...last, errors: undefined, error: undefined } : last;
@@ -52,6 +55,17 @@ export function JoinForm({ action, platform, termsLabel, marketingLabel, webOnly
 
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
+      {googleHref && (
+        <>
+          <div className="flex flex-col gap-2">
+            <GoogleLink href={googleHref} />
+            <p className="text-center text-[12.5px] leading-[1.5] text-ink-muted">
+              Fills in your name and email for you. By continuing you agree to the <a href="/terms" target="_blank" className="underline">terms</a> and <a href="/privacy" target="_blank" className="underline">privacy policy</a>.
+            </p>
+          </div>
+          <OrDivider />
+        </>
+      )}
       <Field label="First name" htmlFor="firstName" error={state.errors?.firstName}>
         <Input id="firstName" name="firstName" autoComplete="given-name" autoCapitalize="words" maxLength={40} defaultValue={v?.firstName} invalid={!!state.errors?.firstName} required />
       </Field>

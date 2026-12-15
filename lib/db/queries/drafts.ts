@@ -20,6 +20,19 @@ export async function getDraft(db: DbOrTx, email: string, now = new Date()): Pro
   return row.data;
 }
 
+/** Drafts saved before a Google sign-in wait under a random key until we know the owner's email. */
+export const PENDING_DRAFT_PREFIX = "pending:";
+
+/** Move a pending draft onto the owner's email. Returns whether there was one to move. */
+export async function claimDraft(db: DbOrTx, pendingKey: string, email: string, now = new Date()): Promise<boolean> {
+  if (!pendingKey.startsWith(PENDING_DRAFT_PREFIX)) return false;
+  const data = await getDraft(db, pendingKey, now);
+  if (!data) return false;
+  await saveDraft(db, email, data, now);
+  await deleteDraft(db, pendingKey);
+  return true;
+}
+
 export async function deleteDraft(db: DbOrTx, email: string): Promise<void> {
   await db.delete(shopDrafts).where(eq(shopDrafts.email, email.trim().toLowerCase()));
 }

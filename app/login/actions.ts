@@ -25,3 +25,8 @@ export async function requestMagicLink(_prev: LoginState, formData: FormData): P
   await signIn("resend", { email: parsed.data, redirectTo: "/dashboard" });
   return {};
 }
+
+/** Owners without a café yet land on /onboarding from the dashboard. */
+export async function signInWithGoogle(): Promise<void> {
+  await signIn("google", { redirectTo: "/dashboard" });
+}

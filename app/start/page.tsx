@@ -5,6 +5,7 @@ import { getShopForOwnerEmail } from "@/lib/db/queries/shops";
 import { getEnv } from "@/lib/env";
 import { presetDesign } from "@/lib/card-design";
 import { StartFlow } from "./flow";
+import { googleSignInEnabled } from "@/lib/auth/providers";
 
 export const metadata = {
   title: "Design your stamp card",
@@ -21,7 +22,7 @@ export default async function StartPage({ searchParams }: PageProps<"/start">) {
   const appHost = new URL(getEnv().NEXT_PUBLIC_APP_URL).host;
   return (
     <main className="flex flex-1 flex-col">
-      <StartFlow appHost={appHost} signedIn={false} seed={preset ? { design: preset } : null} seedFromUrl={!!preset} />
+      <StartFlow appHost={appHost} signedIn={false} seed={preset ? { design: preset } : null} seedFromUrl={!!preset} google={googleSignInEnabled()} />
     </main>
   );
 }

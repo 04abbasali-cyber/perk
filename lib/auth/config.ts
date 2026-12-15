@@ -1,11 +1,13 @@
 import NextAuth from "next-auth";
 import Resend from "next-auth/providers/resend";
+import Google from "next-auth/providers/google";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { db } from "@/lib/db/client";
 import { accounts, sessions, users, verificationTokens } from "@/lib/db/schema";
 import { getEnv } from "@/lib/env";
 import { sendMagicLinkEmail } from "@/lib/email/send";
 import { track } from "@/lib/analytics";
+import { googleSignInEnabled } from "./providers";
 
 const env = getEnv();
 
@@ -24,6 +26,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         await sendMagicLinkEmail(identifier, url);
       },
     }),
+    // Google only hands over verified addresses, so a café that first signed in by email link
+    // can use Google with the same address and land on the same account.
+    ...(googleSignInEnabled(env)
+      ? [Google({ clientId: env.AUTH_GOOGLE_ID, clientSecret: env.AUTH_GOOGLE_SECRET, allowDangerousEmailAccountLinking: true })]
+      : []),
   ],
   events: {
     signIn({ user, isNewUser }) {

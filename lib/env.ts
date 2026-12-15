@@ -6,6 +6,9 @@ const schema = z.object({
   AUTH_SECRET: z.string().default("dev-secret-change-me"),
   AUTH_RESEND_KEY: z.string().optional(),
   AUTH_EMAIL_FROM: z.string().default("Punchline <login@punchline.cafe>"),
+  /** Google OAuth client for "Continue with Google". Both unset hides the button. */
+  AUTH_GOOGLE_ID: z.string().optional(),
+  AUTH_GOOGLE_SECRET: z.string().optional(),
   // Demo alternative to Resend: send through a mail account (Gmail app password). Resend wins if both are set.
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),

@@ -4,7 +4,9 @@ import { db } from "@/lib/db/client";
 import { getShopForOwnerEmail } from "@/lib/db/queries/shops";
 import { getEnv } from "@/lib/env";
 import { StartFlow } from "@/app/start/flow";
-import { getDraft } from "@/lib/db/queries/drafts";
+import { cookies } from "next/headers";
+import { claimDraft, getDraft } from "@/lib/db/queries/drafts";
+import { PENDING_DRAFT_COOKIE } from "@/lib/auth/providers";
 import { canCreateShop } from "@/lib/auth/signup";
 import { CONTACT_EMAIL, PRODUCT_NAME } from "@/lib/site";
 import { signOut } from "@/lib/auth/config";
@@ -28,6 +30,9 @@ export default async function OnboardingPage() {
   }
   const appHost = new URL(getEnv().NEXT_PUBLIC_APP_URL).host;
   // A design saved on /start before signing in opens straight on the go-live step.
+  // Signed up with Google: the design was saved before we knew the email, so move it over now.
+  const pending = (await cookies()).get(PENDING_DRAFT_COOKIE)?.value;
+  if (pending) await claimDraft(db, pending, email);
   const draft = await getDraft(db, email);
   const seed = draft
     ? { design: { name: draft.name, brandColor: draft.brandColor, stampStyle: draft.stampStyle, pattern: draft.pattern ?? "none", stampLook: draft.stampLook ?? "classic", stampColor: draft.stampColor ?? null, logoUrl: draft.logoUrl ?? null, coverUrl: draft.coverUrl ?? null, photoMood: draft.photoMood ?? "natural", stampImageUrl: draft.stampImageUrl ?? null, stampsRequired: draft.stampsRequired, rewardText: draft.rewardText, welcomeStamps: draft.welcomeStamps }, slug: draft.slug, stampMode: draft.stampMode }

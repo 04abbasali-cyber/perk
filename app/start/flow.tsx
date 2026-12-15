@@ -8,7 +8,8 @@ import { BrandLogo } from "@/components/brand-logo";
 import { DEFAULT_DESIGN, type CardDesign } from "@/lib/card-design";
 import { slugify } from "@/lib/slug";
 import type { StampMode } from "@/lib/db/schema";
-import { checkSlug, createShopFromFlow, saveDraftAndSendLink, type FlowState, type SlugCheck } from "./actions";
+import { checkSlug, createShopFromFlow, saveDraftAndContinueWithGoogle, saveDraftAndSendLink, type FlowState, type SlugCheck } from "./actions";
+import { GoogleButton, OrDivider } from "@/components/google-button";
 
 export type FlowSeed = { design: CardDesign; slug?: string; stampMode?: StampMode };
 
@@ -22,6 +23,8 @@ type Props = {
   seedFromUrl?: boolean;
   /** Step to open on, e.g. the review step when a saved draft is waiting. */
   startAt?: 0 | 1 | 2;
+  /** Offer "Continue with Google" on the save step. */
+  google?: boolean;
 };
 
 const STEPS = ["Design", "Your link", "Save"] as const;
@@ -45,7 +48,7 @@ function readStored(): Stored | null {
   }
 }
 
-function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt }: Props) {
+function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = false }: Props) {
   // Progress in this browser only matters before there's a saved draft; a draft or preset seeds the rest.
   const [initial] = useState(() => {
     const stored = !signedIn ? readStored() : null;
@@ -65,7 +68,11 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt }: Props) 
 
   const [draftState, saveAction, saving] = useActionState<FlowState, FormData>(saveDraftAndSendLink, {});
   const [createState, createAction, creating] = useActionState<FlowState, FormData>(createShopFromFlow, {});
-  const state = signedIn ? createState : draftState;
+  const [googleState, googleAction, googling] = useActionState<FlowState, FormData>(saveDraftAndContinueWithGoogle, {});
+  // Whichever visitor action ran last owns the errors.
+  const [via, setVia] = useState<"email" | "google">("email");
+  const visitorState = via === "google" ? googleState : draftState;
+  const state = signedIn ? createState : visitorState;
   const errors = state.errors ?? {};
 
   // Keep progress so a refresh or a detour to the homepage doesn't lose the design.
@@ -205,14 +212,20 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt }: Props) 
                   <SubmitRow back={() => go(1)} label="Create my card" pending={creating} />
                 </form>
               ) : (
-                <form action={saveAction} className="mt-8 space-y-6">
+                <form action={saveAction} onSubmit={(e) => setVia(((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "google" ? "google" : "email")} className="mt-8 space-y-6">
                   {hidden}
+                  {google && (
+                    <>
+                      <GoogleButton formAction={googleAction} pending={googling} />
+                      <OrDivider />
+                    </>
+                  )}
                   <div className="space-y-2">
                     <label htmlFor="email" className="block text-sm font-semibold">Your email</label>
                     <input id="email" name="email" type="email" required autoComplete="email" placeholder="you@yourcafe.com" className={`h-12 w-full rounded-xl border bg-paper px-4 text-base focus:outline-none focus:ring-2 focus:ring-accent/40 ${errors.email ? "border-danger" : "border-line"}`} />
                     {errors.email ? <p className="text-sm text-danger">{errors.email}</p> : <p className="text-sm text-ink-muted">Your 60-day pilot is free. We&rsquo;ll never share your email.</p>}
                   </div>
-                  <SubmitRow back={() => go(1)} label="Email me my link" pending={saving} />
+                  <SubmitRow back={() => go(1)} label="Email me my link" pending={saving || googling} />
                   <p className="text-xs text-ink-muted">By continuing you agree to our <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link>.</p>
                 </form>
               )}

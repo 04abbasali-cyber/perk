@@ -20,6 +20,8 @@ import { consentWording } from "@/lib/domain/consent";
 import { RewardTiersList, pendingRewardsLabel } from "@/components/reward-tiers";
 import { bonusStampPositions } from "@/lib/domain/tiers";
 import { PRODUCT_NAME } from "@/lib/site";
+import { googleSignInEnabled } from "@/lib/auth/providers";
+import { GoogleLink, OrDivider } from "@/components/google-button";
 
 export async function generateMetadata({ params }: PageProps<"/[slug]/card/[cardId]">) {
   const { slug, cardId } = await params;
@@ -38,7 +40,10 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
   const platform = detectPlatform((await headers()).get("user-agent"));
   // Opened from the pass (any browser): the key on the link lets the follow route hand over the card.
   if (!(await holdsCard(shop.id, card.id)) && typeof sp.k === "string") redirect(`/${slug}/card/${card.id}/follow?k=${encodeURIComponent(sp.k)}`);
-  if (!(await holdsCard(shop.id, card.id))) return <LockedCard slug={slug} shop={pub} cardId={card.id} email={card.email} />;
+  const google = googleSignInEnabled();
+  const gHref = (intent: "finish" | "open") => `/${slug}/google?do=${intent}&card=${card.id}`;
+  const gerr = typeof sp.gerr === "string" ? sp.gerr : undefined;
+  if (!(await holdsCard(shop.id, card.id))) return <LockedCard slug={slug} shop={pub} cardId={card.id} email={card.email} googleHref={google && card.email ? gHref("open") : undefined} gerr={gerr} />;
   const gift = card.pendingWelcomeStamps;
   const inAppleWallet = (await db.select({ id: walletRegistrations.cardId }).from(walletRegistrations).where(eq(walletRegistrations.cardId, card.id)).limit(1)).length > 0;
   const add = sp.add === "apple" ? `/api/cards/${card.id}/apple-pass` : sp.add === "google" ? `/api/cards/${card.id}/google-save` : null;
@@ -82,17 +87,25 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
       </section>
 
       {sp.welcome === "1" && <p className="mt-6 rounded-2xl bg-accent-soft/50 p-4 text-[15px] font-medium" role="status">Email confirmed. Your free stamps are on your card.</p>}
+      {gerr && GOOGLE_NOTICES[gerr] && <p className={`mt-6 rounded-2xl p-4 text-[15px] ${gerr === "taken" ? "bg-accent-soft/50 font-medium" : "border border-line bg-paper text-ink-soft"}`} role="status">{GOOGLE_NOTICES[gerr]}</p>}
 
       {!card.email ? (
         <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
           <p className="font-medium">{gift > 0 ? `Get your ${gift} free ${gift === 1 ? "stamp" : "stamps"}` : "Back up this card"}</p>
           <p className="mb-4 mt-1 text-sm text-ink-soft">{gift > 0 ? "Add your name and email, then tap the link we send you. The stamps go straight onto this card." : "Add your email so you can get your card back if you lose your phone."}</p>
+          {google && (
+            <div className="mb-5 space-y-4">
+              <GoogleLink href={gHref("finish")} label={gift > 0 ? `Get my ${gift} free ${gift === 1 ? "stamp" : "stamps"} with Google` : "Continue with Google"} />
+              <OrDivider />
+            </div>
+          )}
           <FinishCardForm slug={slug} cardId={card.id} marketingLabel={consentWording("marketing", shop.name)} gift={gift} />
         </section>
       ) : gift > 0 && !card.emailConfirmedAt ? (
         <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
           <p className="font-medium">Your {gift} free {gift === 1 ? "stamp is" : "stamps are"} waiting</p>
-          <p className="mb-4 mt-1 text-sm text-ink-soft">Tap the link we emailed you, on this phone, to collect them.</p>
+          <p className="mb-4 mt-1 text-sm text-ink-soft">{google ? "Tap the link we emailed you on this phone, or confirm with Google if that's a Google address." : "Tap the link we emailed you, on this phone, to collect them."}</p>
+          {google && <div className="mb-3"><GoogleLink href={gHref("open")} label="Confirm with Google" /></div>}
           <SendOpenLink slug={slug} cardId={card.id} maskedEmail={maskEmail(card.email)} />
         </section>
       ) : (
@@ -117,7 +130,15 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
  * A card opens only in the browser that got it (signed cookie). Anyone else, including someone the
  * link was forwarded to, sees this: no QR, no stamps, no wallet download.
  */
-function LockedCard({ slug, shop, cardId, email }: { slug: string; shop: ReturnType<typeof publicShop>; cardId: string; email: string | null }) {
+const GOOGLE_NOTICES: Record<string, string> = {
+  taken: "That Google account already had a card here, so we opened it for you.",
+  mismatch: "That Google account isn\u2019t the one saved on this card. Try another account, or use the email link.",
+  failed: "Google sign-in didn\u2019t work. Try again, or use your email.",
+  cancelled: "Google sign-in was cancelled.",
+  lost: "Open this card on the phone that has it, then try again.",
+};
+
+function LockedCard({ slug, shop, cardId, email, googleHref, gerr }: { slug: string; shop: ReturnType<typeof publicShop>; cardId: string; email: string | null; googleHref?: string; gerr?: string }) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
       <ShopHeader shop={shop} subtitle="Stamp card" />
@@ -126,7 +147,14 @@ function LockedCard({ slug, shop, cardId, email }: { slug: string; shop: ReturnT
         {email ? (
           <>
             <p className="mt-2 text-[15px] leading-[1.55] text-ink-soft">To keep stamps with their owner, a card opens only on the phone that got it. If it&rsquo;s yours, we&rsquo;ll email you a link that moves it here, stamps and all.</p>
-            <div className="mt-5"><SendOpenLink slug={slug} cardId={cardId} maskedEmail={maskEmail(email)} /></div>
+            {gerr && GOOGLE_NOTICES[gerr] && <p className="mt-4 text-sm text-danger" role="alert">{GOOGLE_NOTICES[gerr]}</p>}
+            {googleHref && (
+              <div className="mt-5 space-y-4">
+                <GoogleLink href={googleHref} label="Open with Google" />
+                <OrDivider />
+              </div>
+            )}
+            <div className={googleHref ? "" : "mt-5"}><SendOpenLink slug={slug} cardId={cardId} maskedEmail={maskEmail(email)} /></div>
           </>
         ) : (
           <p className="mt-2 text-[15px] leading-[1.55] text-ink-soft">To keep stamps with their owner, a card opens only on the phone that got it. This one has no email saved, so open it on that phone, or ask at the counter: staff can find your card by name.</p>

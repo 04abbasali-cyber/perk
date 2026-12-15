@@ -19,6 +19,7 @@ import { isGoogleConfigured } from "@/lib/wallet/google";
 import { AppleWalletBadge, GoogleWalletBadge } from "@/components/wallet-badges";
 import { Qr } from "@/components/qr";
 import { PRODUCT_NAME } from "@/lib/site";
+import { googleSignInEnabled } from "@/lib/auth/providers";
 
 export default async function ShopLandingPage({ params, searchParams }: PageProps<"/[slug]">) {
   const { slug } = await params;
@@ -43,6 +44,13 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
   const onJoin = joinShop.bind(null, slug, then, token);
   // On a phone whose wallet we support, one tap adds the card (details later, on the card).
   const instant = !then && (platform === "ios" || (platform === "android" && isGoogleConfigured()));
+  const googleHref = (web: boolean) => {
+    if (!googleSignInEnabled()) return undefined;
+    const p = new URLSearchParams({ do: "join" });
+    if (web) p.set("platform", "web");
+    if (then === "scan" && token) { p.set("then", "scan"); p.set("t", token); }
+    return `/${slug}/google?${p}`;
+  };
 
   return (
     <main className="mx-auto flex w-full max-w-[430px] flex-1 flex-col px-5 pb-7 pt-10">
@@ -73,6 +81,7 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
       <hr className="my-[30px] border-0 border-t border-line" />
 
       {error === "rate_limited" && <p className="mb-4 text-sm text-danger">Too many new cards from this network. Try again later.</p>}
+      {sp.gerr === "failed" && <p className="mb-4 text-sm text-danger">Google sign-in didn&rsquo;t work. Try again, or fill in the form.</p>}
 
       {existing ? (
         <>
@@ -104,13 +113,13 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
               <details className="mt-2 rounded-2xl border border-line bg-white p-4">
                 <summary className="cursor-pointer text-[14.5px] font-medium text-ink-soft">Rather use a web card with your email?</summary>
                 <div className="pt-4">
-                  <JoinForm action={onJoin} platform={platform} termsLabel={consentWording("terms", shop.name)} marketingLabel={consentWording("marketing", shop.name)} webOnly />
+                  <JoinForm action={onJoin} platform={platform} termsLabel={consentWording("terms", shop.name)} marketingLabel={consentWording("marketing", shop.name)} webOnly googleHref={googleHref(true)} />
                 </div>
               </details>
             </div>
           ) : (
             <div className="pt-[22px]">
-              <JoinForm action={onJoin} platform={platform} termsLabel={consentWording("terms", shop.name)} marketingLabel={consentWording("marketing", shop.name)} />
+              <JoinForm action={onJoin} platform={platform} termsLabel={consentWording("terms", shop.name)} marketingLabel={consentWording("marketing", shop.name)} googleHref={googleHref(false)} />
             </div>
           )}
         </>
