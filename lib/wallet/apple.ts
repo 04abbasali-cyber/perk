@@ -1,4 +1,4 @@
-import { cardQrValue } from "@/lib/security/card-tokens";
+import { cardPassLink, cardQrValue } from "@/lib/security/card-tokens";
 import { PKPass } from "passkit-generator";
 import type { Card, Shop } from "@/lib/db/schema";
 import { getEnv, pemFromEnv } from "@/lib/env";
@@ -55,11 +55,11 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
         // Changes on every stamp, reward and redemption; changeMessage makes iOS show it on the lock screen.
         { key: "latest", label: "Latest", value: card.mergedIntoId ? `Merged into your other ${shop.name} card. You can delete this one.` : latestLine(shop, card), changeMessage: "%@" },
         ...(card.pendingWelcomeStamps > 0
-          ? [{ key: "bonus", label: `${card.pendingWelcomeStamps} free stamps waiting`, value: `Add your email to collect them: ${appUrl}/${shop.slug}/card/${card.id}` }]
+          ? [{ key: "bonus", label: `${card.pendingWelcomeStamps} free stamps waiting`, value: `Add your email to collect them: ${cardPassLink(appUrl, shop.slug, card)}` }]
           : []),
         { key: "shop", label: "Shop", value: shop.name },
         { key: "code", label: "Card code", value: card.shortCode },
-        { key: "link", label: "Open my card", value: `${appUrl}/${shop.slug}/card/${card.id}` },
+        { key: "link", label: "Open my card", value: cardPassLink(appUrl, shop.slug, card) },
         { key: "how", label: "How it works", value: `${describeTiers(shop)}. Show this pass at the counter.` },
         { key: "terms", label: "Terms", value: `By adding this card you agree to the terms (${appUrl}/terms) and privacy policy (${appUrl}/privacy).` },
       ],

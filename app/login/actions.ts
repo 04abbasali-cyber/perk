@@ -5,12 +5,17 @@ import { signIn } from "@/lib/auth/config";
 import { db } from "@/lib/db/client";
 import { assertLoginAllowed } from "@/lib/auth/helpers";
 import { isDomainError } from "@/lib/domain/errors";
+import { checkRateLimit } from "@/lib/security/rate-limit";
+import { clientIp } from "@/lib/staff/auth";
 
 export type LoginState = { error?: string };
 
 export async function requestMagicLink(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const parsed = z.string().email().safeParse(String(formData.get("email") ?? "").trim().toLowerCase());
   if (!parsed.success) return { error: "Enter a valid email address." };
+  // Per network as well as per address, so nobody can mail sign-in links to a list of strangers.
+  const ip = await checkRateLimit(db, `login_ip:${await clientIp()}`, 15, 60 * 60_000);
+  if (!ip.allowed) return { error: "Too many sign-in emails from this network. Try again in an hour." };
   try {
     await assertLoginAllowed(db, parsed.data);
   } catch (e) {

@@ -8,7 +8,7 @@ import type { Card, Shop } from "@/lib/db/schema";
 const shop = {
   id: "11111111-1111-1111-1111-111111111111", slug: "cafe", name: "Maple & Bean", logoUrl: null, brandColor: "#3e2a20",
   stampsRequired: 10, rewardText: "Any drink", rewardTiers: [], stampStyle: "cup", pattern: "none", stampLook: "classic", stampColor: null, coverUrl: null, photoMood: "natural", stampImageUrl: null, stampMode: "barista", customerScanCooldownMin: 15,
-  welcomeStamps: 2, programType: "stamps", staffPin: "123456", staffPinVersion: 1, qrSecret: "s", googleClassId: null,
+  welcomeStamps: 2, programType: "stamps", staffPin: "123456", staffPinVersion: 1, counterQr: "printed", qrSecret: "s", googleClassId: null,
   nearbyAlerts: false, latitude: 43.6532, longitude: -79.3832, nearbyText: null, createdAt: new Date(), updatedAt: new Date(),
 } as Shop;
 const card = { id: "card-1", shortCode: "ABCD2345", stamps: 7, pendingRewards: [], firstName: "Maya", appleAuthToken: "t" } as unknown as Card;

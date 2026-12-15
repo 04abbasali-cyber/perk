@@ -25,17 +25,18 @@ beforeAll(async () => {
 afterAll(async () => { await t.close(); });
 
 describe("joinCard", () => {
-  it("creates a named card with the welcome stamps and logs both consents with their wording", async () => {
+  it("creates a named card with the welcome stamps held until the email is confirmed, and logs both consents", async () => {
     const r = await joinCard(t.db, shopA, input({ email: "  Priya@Example.com ", firstName: " Priya ", birthMonth: 4, birthDay: 12, marketingOptIn: true }));
     expect(r.status).toBe("created");
     const card = r.card;
     expect(card.firstName).toBe("Priya");
     expect(card.email).toBe("priya@example.com");
     expect([card.birthMonth, card.birthDay]).toEqual([4, 12]);
-    expect(card.stamps).toBe(2);
+    expect(card.stamps).toBe(0);
+    expect(card.pendingWelcomeStamps).toBe(2);
 
     const evs = await t.db.select().from(events).where(eq(events.cardId, card.id));
-    expect(evs.map((e) => [e.type, e.delta, e.source])).toEqual([["card_created", 0, "system"], ["adjust", 2, "system"]]);
+    expect(evs.map((e) => [e.type, e.delta, e.source])).toEqual([["card_created", 0, "system"]]);
 
     const rows = await t.db.select().from(consents).where(eq(consents.cardId, card.id));
     const byKind = Object.fromEntries(rows.map((c) => [c.kind, c]));
@@ -57,7 +58,7 @@ describe("joinCard", () => {
     expect(again.status).toBe("existing");
     expect(again.card.id).toBe(first.card.id);
     expect(again.card.firstName).toBe("Sam");
-    expect(again.card.stamps).toBe(2); // no second welcome bonus
+    expect(again.card.pendingWelcomeStamps).toBe(2); // no second welcome bonus
     const rows = await t.db.select().from(consents).where(eq(consents.cardId, first.card.id));
     expect(rows).toHaveLength(2);
   });

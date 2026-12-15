@@ -6,7 +6,7 @@ import { getShopBySlug, publicShop } from "@/lib/db/queries/shops";
 import { resolveCard } from "@/lib/db/queries/cards";
 import { stampCard } from "@/lib/domain/cards";
 import { CooldownActive, isDomainError } from "@/lib/domain/errors";
-import { verifyScanToken } from "@/lib/security/hmac";
+import { verifyShopScan } from "@/lib/security/hmac";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { readCardCookie } from "@/lib/cookies/card-cookie";
 import { scheduleWalletUpdate } from "@/lib/wallet";
@@ -35,8 +35,8 @@ export default async function ScanPage({ params, searchParams }: PageProps<"/[sl
   const pub = publicShop(shop);
   const token = typeof sp.t === "string" ? sp.t : "";
 
-  if (!verifyScanToken(shop.qrSecret, shop.slug, token)) {
-    return <Shell shop={pub}><Notice title="This QR code is no longer valid" body="Ask the barista for the current one." /></Shell>;
+  if (!verifyShopScan(shop, token)) {
+    return <Shell shop={pub}><Notice title="This QR code has expired" body={shop.counterQr === "screen" ? "Scan the code on the counter screen again. It changes every 30 seconds." : "Ask the barista for the current one."} /></Shell>;
   }
   if (shop.stampMode !== "customer") {
     return (

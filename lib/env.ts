@@ -6,6 +6,11 @@ const schema = z.object({
   AUTH_SECRET: z.string().default("dev-secret-change-me"),
   AUTH_RESEND_KEY: z.string().optional(),
   AUTH_EMAIL_FROM: z.string().default("Punchline <login@punchline.cafe>"),
+  // Demo alternative to Resend: send through a mail account (Gmail app password). Resend wins if both are set.
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_HOST: z.string().default("smtp.gmail.com"),
+  SMTP_PORT: z.coerce.number().default(465),
   SUPABASE_URL: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
   SUPABASE_LOGO_BUCKET: z.string().default("logos"),

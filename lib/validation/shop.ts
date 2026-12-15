@@ -60,6 +60,7 @@ export const shopSettingsSchema = z
     ...IMAGE_FIELDS,
     stampMode: z.enum(["barista", "customer"]),
     customerScanCooldownMin: z.coerce.number().int().min(1).max(1440),
+    counterQr: z.enum(["printed", "screen"]).default("printed"),
     welcomeStamps: z.coerce.number().int().min(0).max(5).optional(),
     nearbyAlerts: z.string().optional().transform((v) => v === "on"),
     coordinates: z.string().trim().max(60).optional().default(""),
@@ -134,6 +135,6 @@ export function formToObject(formData: FormData, keys: string[]): Record<string,
 
 export const ONBOARDING_KEYS = ["name", "brandColor", "stampsRequired", "rewardText", "stampMode", "customerScanCooldownMin"];
 const LOOK_KEYS = ["stampStyle", "pattern", "stampLook", "stampColor", "logoUrl", "coverUrl", "stampImageUrl", "photoMood"];
-export const SETTINGS_KEYS = [...ONBOARDING_KEYS, ...LOOK_KEYS, "rewardTiers", "welcomeStamps", "nearbyAlerts", "coordinates", "nearbyText"];
+export const SETTINGS_KEYS = [...ONBOARDING_KEYS, ...LOOK_KEYS, "rewardTiers", "welcomeStamps", "counterQr", "nearbyAlerts", "coordinates", "nearbyText"];
 /** Fields the /start flow and onboarding post. */
 export const SETUP_KEYS = [...ONBOARDING_KEYS, ...LOOK_KEYS, "welcomeStamps", "slug"];

@@ -25,7 +25,7 @@ describe("google wallet builders", () => {
     expect(o.barcode.value).toMatch(/^PL1\.ABCD2345\./);
     expect(o.accountName).toBe("Member");
     expect(buildLoyaltyObject(shop, { ...card, firstName: "Ali" }, "ISS", "https://perk.app").accountName).toBe("Ali");
-    expect(o.linksModuleData.uris[0].uri).toBe("https://perk.app/cafe/card/card-1");
+    expect(o.linksModuleData.uris[0].uri).toMatch(/^https:\/\/perk.app\/cafe\/card\/card-1\?k=[\w-]+$/);
   });
   it("save JWT verifies and carries the object", async () => {
     const { publicKey, privateKey } = await generateKeyPair("RS256", { extractable: true });

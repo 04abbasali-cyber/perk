@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireShop } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
 import { recentEvents } from "@/lib/db/queries/events";
-import { AWAY_AFTER_DAYS, INSIGHT_WINDOW_DAYS, getInsights, getPulse, notSeenLately, oneCoffeeAway, type DayPoint, type PersonRow } from "@/lib/db/queries/insights";
+import { AWAY_AFTER_DAYS, INSIGHT_WINDOW_DAYS, UNUSUAL_STAMPS_PER_DAY, getInsights, getPulse, notSeenLately, oneCoffeeAway, unusualStamping, type DayPoint, type PersonRow } from "@/lib/db/queries/insights";
+import { STAFF_PIN_SHOP_LIMIT, isRateLimited, staffPinFailKey } from "@/lib/security/rate-limit";
 import { getEnv } from "@/lib/env";
 import { CopyButton } from "@/components/copy-button";
 import { Card } from "@/components/ui/card";
@@ -15,12 +16,14 @@ const fmt = (n: number) => n.toLocaleString("en-CA");
 export default async function OverviewPage({ searchParams }: PageProps<"/dashboard">) {
   const { shop } = await requireShop();
   const sp = await searchParams;
-  const [stats, pulse, close, away, recent] = await Promise.all([
+  const [stats, pulse, close, away, recent, flags, pinLocked] = await Promise.all([
     getInsights(db, shop.id),
     getPulse(db, shop.id),
     oneCoffeeAway(db, shop.id, 5),
     notSeenLately(db, shop.id, new Date(), 5),
     recentEvents(db, shop.id, 6),
+    unusualStamping(db, shop.id),
+    isRateLimited(db, staffPinFailKey(shop.id), STAFF_PIN_SHOP_LIMIT.limit, STAFF_PIN_SHOP_LIMIT.windowMs),
   ]);
   const url = `${getEnv().NEXT_PUBLIC_APP_URL}/${shop.slug}`;
   const displayUrl = url.replace(/^https?:\/\//, "");
@@ -54,6 +57,33 @@ export default async function OverviewPage({ searchParams }: PageProps<"/dashboa
             <p className="text-sm text-ink-soft">Next: print the counter poster so customers can grab their card, and share the staff link with your team.</p>
           </div>
           <Link href="/dashboard/print" className="inline-flex h-9 items-center rounded-full bg-accent px-4 text-sm font-medium text-cream">Go to Print</Link>
+        </div>
+      )}
+
+      {pinLocked && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-brick/30 bg-brick/5 px-5 py-4" role="alert">
+          <div>
+            <p className="font-medium text-brick">Staff mode is locked</p>
+            <p className="text-sm text-ink-soft">Someone entered a wrong staff PIN {STAFF_PIN_SHOP_LIMIT.limit} times this hour. If it wasn&rsquo;t your team, make a new PIN.</p>
+          </div>
+          <Link href="/dashboard/settings" className="inline-flex h-9 items-center rounded-full bg-ink px-4 text-sm font-medium text-cream">New PIN in Settings</Link>
+        </div>
+      )}
+
+      {flags.length > 0 && (
+        <div className="rounded-card border border-honey/50 bg-honey/10 px-5 py-4">
+          <p className="font-medium text-ink">Worth a look</p>
+          <p className="text-sm text-ink-soft">These cards got {UNUSUAL_STAMPS_PER_DAY} or more stamps in one day. Fine for a group order; worth asking about otherwise.</p>
+          <ul className="mt-3 divide-y divide-line/70 text-sm">
+            {flags.map((f) => (
+              <li key={f.cardId + f.day} className="flex items-center justify-between gap-3 py-2">
+                <Link href={`/dashboard/customers?q=${f.shortCode}`} className="min-w-0 truncate hover:underline">
+                  <span className="font-medium">{f.firstName ?? "Guest"}</span> <span className="font-mono text-xs text-ink-muted">{f.shortCode}</span>
+                </Link>
+                <span className="flex-none tabular-nums text-ink-soft">{f.stamps} stamps on {new Date(f.day + "T12:00:00Z").toLocaleDateString("en-CA", { month: "short", day: "numeric" })}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

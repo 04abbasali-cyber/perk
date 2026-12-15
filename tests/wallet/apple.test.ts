@@ -18,7 +18,7 @@ describe("buildPassJson", () => {
     expect(p.storeCard.primaryFields).toEqual([]);
     expect(p.storeCard.auxiliaryFields).toEqual([]);
     expect(p.backgroundColor).toBe("rgb(201,106,43)");
-    expect(p.storeCard.backFields.find((f) => f.key === "link")?.value).toBe(`https://perk.app/cafe/card/${card.id}`);
+    expect(p.storeCard.backFields.find((f) => f.key === "link")?.value).toMatch(new RegExp(`^https://perk.app/cafe/card/${card.id}\\?k=[\\w-]+$`));
   });
   it("shows rewards ready when available", () => {
     const p = buildPassJson(shop, { ...card, pendingRewards: ["Free coffee", "Free coffee"] }, opts);

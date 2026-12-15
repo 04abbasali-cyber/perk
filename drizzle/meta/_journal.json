@@ -64,6 +64,13 @@
       "when": 1797285682234,
       "tag": "0008_merged_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797286841867,
+      "tag": "0009_counter_qr",
+      "breakpoints": true
     }
   ]
 }

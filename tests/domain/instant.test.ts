@@ -87,8 +87,8 @@ describe("one card per phone", () => {
     const [m] = await mergeDeviceCards(t.db, "phone-1");
     expect(m.keeper.id).toBe(r.card.id);
     expect(m.merged.map((c) => c.id).sort()).toEqual([guestA.id, guestB.id].sort());
-    // 2 welcome + 3 moved over = 5 on a 4-stamp card: one reward banked, 1 stamp left.
-    expect(m.keeper).toMatchObject({ stamps: 1, pendingRewards: [expect.any(String)] });
+    // 3 stamps move over; the 2 welcome stamps still wait on the main card's email confirmation.
+    expect(m.keeper).toMatchObject({ stamps: 3, pendingRewards: [], pendingWelcomeStamps: 2 });
     const gone = await t.db.select().from(cards).where(eq(cards.id, guestB.id));
     expect(gone[0]).toMatchObject({ mergedIntoId: r.card.id, stamps: 0 });
     expect(await mergeDeviceCards(t.db, "phone-1")).toEqual([]);

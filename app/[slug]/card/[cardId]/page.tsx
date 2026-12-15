@@ -36,6 +36,8 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
   if (card.mergedIntoId) redirect(`/${slug}/card/${card.id}/follow`);
   const pub = publicShop(shop);
   const platform = detectPlatform((await headers()).get("user-agent"));
+  // Opened from the pass (any browser): the key on the link lets the follow route hand over the card.
+  if (!(await holdsCard(shop.id, card.id)) && typeof sp.k === "string") redirect(`/${slug}/card/${card.id}/follow?k=${encodeURIComponent(sp.k)}`);
   if (!(await holdsCard(shop.id, card.id))) return <LockedCard slug={slug} shop={pub} cardId={card.id} email={card.email} />;
   const gift = card.pendingWelcomeStamps;
   const inAppleWallet = (await db.select({ id: walletRegistrations.cardId }).from(walletRegistrations).where(eq(walletRegistrations.cardId, card.id)).limit(1)).length > 0;

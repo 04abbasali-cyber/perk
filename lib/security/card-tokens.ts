@@ -87,3 +87,22 @@ export function verifyOpenToken(cardId: string, email: string, token: string, no
   const given = fromB64(sig);
   return given && same(given, sign("open", `${cardId}:${email}:${exp}:${nonce}`)) ? { nonce } : null;
 }
+
+// --- Link on the back of the pass ---
+
+function passLinkSig(card: Pick<QrCard, "id" | "lastStampedAt">): Buffer {
+  return sign("passlink", `${card.id}:${card.lastStampedAt?.getTime() ?? 0}`).subarray(0, 16);
+}
+
+/**
+ * "Open my card" on the pass. Carries a key so the owner gets in from whichever browser Wallet opens,
+ * and the key changes with every stamp, so a copied link stops working after the next visit.
+ */
+export function cardPassLink(appUrl: string, slug: string, card: Pick<QrCard, "id" | "lastStampedAt">): string {
+  return `${appUrl}/${slug}/card/${card.id}?k=${passLinkSig(card).toString("base64url")}`;
+}
+
+export function passLinkKeyIsCurrent(card: Pick<QrCard, "id" | "lastStampedAt">, key: string): boolean {
+  const given = fromB64(key);
+  return !!given && same(given, passLinkSig(card));
+}

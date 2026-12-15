@@ -246,23 +246,24 @@ export async function mergeDeviceCards(db: Db, deviceId: string, now: Date = new
   return out;
 }
 
-/** Scan-to-Wallet cards nobody kept: no email, never stamped, not in a wallet, older than a week. */
-export async function pruneAbandonedCards(db: DbOrTx, shopId: string, now: Date = new Date()): Promise<void> {
+/** Scan-to-Wallet cards nobody kept: no email, never stamped, not in a wallet, older than a week. `null` = every shop. */
+export async function pruneAbandonedCards(db: DbOrTx, shopId: string | null, now: Date = new Date()): Promise<void> {
   const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
+  const inShop = shopId ? sql`c.shop_id = ${shopId} and` : sql``;
   await db.execute(sql`
     delete from cards c
-    where c.shop_id = ${shopId} and c.email is null and c.last_stamped_at is null and c.stamps = 0
+    where ${inShop} c.email is null and c.last_stamped_at is null and c.stamps = 0
       and c.google_object_id is null and c.created_at < ${cutoff}
       and not exists (select 1 from wallet_registrations w where w.card_id = c.id)`);
   // Merged duplicates are only kept so their phone can fetch the voided pass; once it's deleted from Wallet, drop them.
   await db.execute(sql`
     delete from cards c
-    where c.shop_id = ${shopId} and c.merged_into_id is not null
+    where ${inShop} c.merged_into_id is not null
       and not exists (select 1 from wallet_registrations w where w.card_id = c.id)`);
 }
 
 /**
- * Sign-up from the shop's QR page. New email: create the card with the shop's welcome stamps and log
+ * Sign-up form. New email: create the card with the shop's welcome stamps held for confirmation, and log
  * both consents (terms is always granted here; the form refuses to submit without it). Known email:
  * change nothing and return the existing card so its owner can be emailed the link.
  */
@@ -274,35 +275,24 @@ export async function joinCard(db: Db, shopId: string, input: JoinInput, now: Da
     return await db.transaction(async (tx) => {
       const [shop] = await tx.select().from(shops).where(eq(shops.id, shopId));
       if (!shop) throw new ShopNotFound();
-      let state = { stamps: 0, pendingRewards: [] as string[] };
-      const earned: string[] = [];
-      for (let i = 0; i < Math.max(0, shop.welcomeStamps); i++) {
-        const step = applyStamp(state, shop);
-        if (step.earned) earned.push(step.earned);
-        state = { stamps: step.stamps, pendingRewards: step.pendingRewards };
-      }
+      // Welcome stamps wait until the email is confirmed (confirmCardEmail), so a made-up address
+      // in a private tab can't farm free stamps.
       const card = await insertCardWithCode(tx, {
         shopId,
         email,
         firstName: input.firstName.trim(),
         birthMonth: input.birthMonth ?? null,
         birthDay: input.birthDay ?? null,
-        stamps: state.stamps,
-        pendingRewards: state.pendingRewards,
+        pendingWelcomeStamps: Math.max(0, shop.welcomeStamps),
         createdAt: now,
         updatedAt: now,
       });
-      const pending: NewEvent[] = [{ shopId, cardId: card.id, type: "card_created", delta: 0, source: "system", createdAt: now }];
-      if (shop.welcomeStamps > 0) {
-        pending.push({ shopId, cardId: card.id, type: "adjust", delta: shop.welcomeStamps, source: "system", note: "Welcome bonus", createdAt: now });
-      }
-      for (const label of earned) pending.push(rewardEvent(shopId, card.id, { source: "system" }, label, now));
-      const evs = await appendEvents(tx, pending);
+      const evs = await appendEvents(tx, [{ shopId, cardId: card.id, type: "card_created", delta: 0, source: "system", createdAt: now }]);
       await tx.insert(consents).values([
         { shopId, cardId: card.id, kind: "terms", granted: true, wording: input.wording.terms, createdAt: now },
         { shopId, cardId: card.id, kind: "marketing", granted: input.marketingOptIn, wording: input.wording.marketing, createdAt: now },
       ]);
-      return { status: "created" as const, card, events: evs, rewardEarned: earned.length > 0, rewardsEarned: earned };
+      return { status: "created" as const, card, events: evs };
     });
   } catch (e) {
     // Two sign-ups with the same email at once: the loser sees the winner's card.

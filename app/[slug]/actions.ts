@@ -12,7 +12,7 @@ import { maskEmail, parseJoinForm, type JoinFieldErrors } from "@/lib/validation
 import { holdsCard, readCardCookie, setCardCookie } from "@/lib/cookies/card-cookie";
 import { signOpenToken, verifyOpenToken, OPEN_LINK_TTL_MS } from "@/lib/security/card-tokens";
 import { checkRateLimit } from "@/lib/security/rate-limit";
-import { sendCardLinkEmail } from "@/lib/email/send";
+import { EmailNotConfigured, sendCardLinkEmail } from "@/lib/email/send";
 import { getEnv } from "@/lib/env";
 import { track } from "@/lib/analytics";
 import { z } from "zod";
@@ -91,7 +91,7 @@ export async function joinShop(slug: string, then: string | undefined, token: st
         await sendCardLinkEmail(f.email, publicShop(shop), openLinkUrl(shop.slug, r.card.id, r.card.email ?? f.email));
       } catch (e) {
         console.error("[email] existing-card link failed", e);
-        return { error: "You already have a card here, but we couldn't email the link. Try again in a minute.", values };
+        return { error: emailFailMessage(e, "You already have a card here, but we couldn't email the link. Try again in a minute."), values };
       }
     }
     track("card_join_existing", {}, { shopSlug: slug });
@@ -100,6 +100,13 @@ export async function joinShop(slug: string, then: string | undefined, token: st
 
   await setCardCookie(shop.id, r.card.id);
   track("card_issued", { platform: f.platform, reused: false, marketing_opt_in: f.marketingOptIn }, { shopSlug: slug });
+  // Confirm link: tapping it adds the held welcome stamps. A failure here doesn't block the card;
+  // the card page offers to send it again.
+  try {
+    await sendCardLinkEmail(f.email, publicShop(shop), openLinkUrl(slug, r.card.id, f.email), { welcomeStamps: r.card.pendingWelcomeStamps });
+  } catch (e) {
+    console.error("[email] join confirm failed", e);
+  }
   redirect(afterUrl(slug, r.card.id, then, token, cardUrl(slug, r.card.id, f.platform)));
 }
 
@@ -145,6 +152,11 @@ function openLinkUrl(slug: string, cardId: string, email: string): string {
 
 export type OpenLinkState = { sentTo?: string; error?: string };
 
+/** What to tell a customer when the email didn't go. */
+function emailFailMessage(e: unknown, fallback: string): string {
+  return e instanceof EmailNotConfigured ? "This café hasn't switched on email yet, so we couldn't send it. Ask at the counter." : fallback;
+}
+
 /** From the locked card page: email the card's owner a link to open it on this phone. */
 export async function sendOpenLink(slug: string, cardId: string): Promise<OpenLinkState> {
   const shop = await getShopBySlug(db, slug);
@@ -157,7 +169,7 @@ export async function sendOpenLink(slug: string, cardId: string): Promise<OpenLi
     await sendCardLinkEmail(card.email, publicShop(shop), openLinkUrl(slug, cardId, card.email), { welcomeStamps: card.pendingWelcomeStamps });
   } catch (e) {
     console.error("[email] open link failed", e);
-    return { error: "Couldn't send the email. Try again in a minute." };
+    return { error: emailFailMessage(e, "Couldn't send the email. Try again in a minute.") };
   }
   track("card_open_link_sent", {}, { shopSlug: slug });
   return { sentTo: maskEmail(card.email) };
@@ -204,7 +216,7 @@ export async function backupCardEmail(slug: string, cardId: string, _prev: Backu
     await sendCardLinkEmail(parsed.data, publicShop(shop), openLinkUrl(shop.slug, cardId, parsed.data));
   } catch (e) {
     console.error("[email] backup failed", e);
-    return { error: "We saved your email but couldn't send the link. Try again in a minute." };
+    return { error: emailFailMessage(e, "We saved your email but couldn't send the link. Try again in a minute.") };
   }
   track("card_email_backup", {}, { shopSlug: shop.slug });
   return { ok: true };
@@ -264,7 +276,7 @@ export async function finishCardDetails(slug: string, cardId: string, _prev: Fin
     await sendCardLinkEmail(f.email, publicShop(shop), openLinkUrl(slug, cardId, f.email), { welcomeStamps: r.card.pendingWelcomeStamps });
   } catch (e) {
     console.error("[email] finish-card link failed", e);
-    return { error: "We saved your details but couldn't send the email. Try again in a minute." };
+    return { error: emailFailMessage(e, "We saved your details but couldn't send the email. Try again in a minute.") };
   }
   track("card_details_added", { marketing_opt_in: formData.get("marketing") === "on" }, { shopSlug: slug });
   return { sentTo: maskEmail(f.email) };

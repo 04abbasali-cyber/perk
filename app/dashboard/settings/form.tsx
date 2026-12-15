@@ -27,6 +27,7 @@ type ShopSettings = {
   welcomeStamps: number;
   stampMode: "barista" | "customer";
   customerScanCooldownMin: number;
+  counterQr: "printed" | "screen";
   logoUrl: string | null;
   nearbyAlerts: boolean;
   coordinates: string;
@@ -119,6 +120,14 @@ export function SettingsForm({ shop }: { shop: ShopSettings }) {
             {[5, 10, 15, 30, 60, 120, 240].map((m) => <option key={m} value={m}>{m >= 60 ? `${m / 60} hour${m > 60 ? "s" : ""}` : `${m} minutes`}</option>)}
           </Select>
         </Field>
+        {mode === "customer" && (
+          <Field label="Counter QR" htmlFor="counterQr" hint="A printed QR never changes, so a photo of it works from home (once per cooldown). The counter screen shows a code that changes every 30 seconds: open it on a tablet or old phone at the till.">
+            <Select id="counterQr" name="counterQr" defaultValue={shop.counterQr}>
+              <option value="printed">Printed poster</option>
+              <option value="screen">Counter screen, changes every 30 seconds (safer)</option>
+            </Select>
+          </Field>
+        )}
       </Card>
 
       <Card className="space-y-5">

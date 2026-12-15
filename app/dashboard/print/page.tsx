@@ -65,7 +65,8 @@ export default async function PrintPage({ searchParams }: PageProps<"/dashboard/
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <SheetCard href="/dashboard/print?sheet=landing" title="Customer poster" body="Display this poster for customers to add a new digital loyalty card to their Wallet." />
-        {shop.stampMode === "customer" && <SheetCard href="/dashboard/print?sheet=scan" title="Scan-to-stamp poster" body="The QR customers scan after buying. Refresh it in Settings if it leaks." />}
+        {shop.stampMode === "customer" && shop.counterQr === "printed" && <SheetCard href="/dashboard/print?sheet=scan" title="Scan-to-stamp poster" body="The QR customers scan after buying. Refresh it in Settings if it leaks, or switch to the counter screen." />}
+        {shop.stampMode === "customer" && shop.counterQr === "screen" && <SheetCard href={`/${shop.slug}/staff/counter`} title="Counter screen" body="Open this on a tablet or spare phone at the till (staff PIN needed). Its QR changes every 30 seconds." />}
         <SheetCard href="/dashboard/print?sheet=staff" title="Staff instructions" body="Instructions to access staff URL and PIN to scan customer’s cards. Keep this behind the counter." />
       </div>
     </div>

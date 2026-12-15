@@ -1,9 +1,13 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
+import { pruneAbandonedCards } from "@/lib/domain/cards";
+import { pruneRateLimits } from "@/lib/security/rate-limit";
+import { pruneDraftUploads } from "@/lib/storage/cleanup";
 
 /**
- * Daily Vercel Cron ping. Supabase's free tier pauses a project after a week without database
- * activity, which would take the demo offline; one tiny query a day keeps it awake.
+ * Daily Vercel Cron. Keeps the free Supabase project awake (it pauses after a week with no
+ * database activity) and tidies up: abandoned guest cards, old rate-limit counters, and images
+ * uploaded during sign-up that nobody used.
  * Vercel sends `Authorization: Bearer $CRON_SECRET` when CRON_SECRET is set.
  */
 export async function GET(req: Request): Promise<Response> {
@@ -12,5 +16,20 @@ export async function GET(req: Request): Promise<Response> {
     return new Response("Unauthorized", { status: 401 });
   }
   await db.execute(sql`select 1`);
-  return Response.json({ ok: true, at: new Date().toISOString() });
+  const jobs = {
+    cards: () => pruneAbandonedCards(db, null),
+    rateLimits: () => pruneRateLimits(db),
+    uploads: () => pruneDraftUploads(),
+  };
+  const results: Record<string, string> = {};
+  for (const [name, run] of Object.entries(jobs)) {
+    try {
+      const r = await run();
+      results[name] = r && typeof r === "object" ? JSON.stringify(r) : "ok";
+    } catch (e) {
+      console.error(`[cron] ${name} cleanup failed`, e);
+      results[name] = "failed";
+    }
+  }
+  return Response.json({ ok: true, at: new Date().toISOString(), results });
 }

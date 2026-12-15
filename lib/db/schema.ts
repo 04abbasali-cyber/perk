@@ -4,6 +4,8 @@ import {
 import type { AdapterAccountType } from "next-auth/adapters";
 
 export const STAMP_MODES = ["barista", "customer"] as const;
+/** Self-stamp QR: a printed poster (fixed code) or a counter screen whose code changes every 30 seconds. */
+export const COUNTER_QR_MODES = ["printed", "screen"] as const;
 export type StampMode = (typeof STAMP_MODES)[number];
 
 /** Visual template for the stamp cells (web card, staff scanner, Apple Wallet strip). */
@@ -49,6 +51,7 @@ export const shops = pgTable("shops", {
   stampImageUrl: text("stamp_image_url"),
   stampMode: text("stamp_mode", { enum: STAMP_MODES }).notNull().default("barista"),
   customerScanCooldownMin: integer("customer_scan_cooldown_min").notNull().default(15),
+  counterQr: text("counter_qr", { enum: COUNTER_QR_MODES }).notNull().default("printed"),
   /** Stamps a brand-new card starts with (head start makes people far likelier to finish). */
   welcomeStamps: integer("welcome_stamps").notNull().default(2),
   programType: text("program_type", { enum: ["stamps"] }).notNull().default("stamps"),

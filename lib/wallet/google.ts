@@ -1,4 +1,4 @@
-import { cardQrValue } from "@/lib/security/card-tokens";
+import { cardPassLink, cardQrValue } from "@/lib/security/card-tokens";
 import { JWT } from "google-auth-library";
 import { importPKCS8, SignJWT } from "jose";
 import { and, eq, isNotNull } from "drizzle-orm";
@@ -61,7 +61,7 @@ export function buildLoyaltyObject(shop: Shop, card: Card, issuerId: string, app
       { id: "reward", header: "Reward", body: describeTiers(shop) },
       ...(card.pendingRewards.length > 0 ? [{ id: "ready", header: "Ready to redeem", body: summarizeRewards(card.pendingRewards) }] : []),
     ],
-    linksModuleData: { uris: [{ id: "card", uri: `${appUrl}/${shop.slug}/card/${card.id}`, description: "Open my card" }] },
+    linksModuleData: { uris: [{ id: "card", uri: cardPassLink(appUrl, shop.slug, card), description: "Open my card" }] },
   };
 }
 

@@ -1,0 +1,1 @@
+ALTER TABLE "shops" ADD COLUMN "counter_qr" text DEFAULT 'printed' NOT NULL;

@@ -159,3 +159,27 @@ export async function getPulse(db: DbOrTx, shopId: string, now: Date = new Date(
     stampsRequired,
   };
 }
+
+export type StampFlag = { cardId: string; firstName: string | null; shortCode: string; day: string; stamps: number };
+/** Stamps on one card in one day at or above this are worth an owner's look. */
+export const UNUSUAL_STAMPS_PER_DAY = 3;
+
+/**
+ * Cards that got an unusual number of stamps in one day lately (a barista stamping a friend's card,
+ * a shared card code). Undos are netted out. Newest first.
+ */
+export async function unusualStamping(db: DbOrTx, shopId: string, now: Date = new Date(), days = 14): Promise<StampFlag[]> {
+  const since = new Date(now.getTime() - days * DAY).toISOString();
+  const dayCol = sql<string>`to_char((${events.createdAt} at time zone 'UTC')::date, 'YYYY-MM-DD')`;
+  const visit = sql`(${events.type} = 'stamp' or (${events.type} = 'adjust' and ${events.note} like ${UNDO_NOTE + "%"}))`;
+  const rows = await db
+    .select({ cardId: cards.id, firstName: cards.firstName, shortCode: cards.shortCode, day: dayCol, stamps: sql<number>`sum(${events.delta})::int` })
+    .from(events)
+    .innerJoin(cards, eq(cards.id, events.cardId))
+    .where(and(eq(events.shopId, shopId), visit, sql`${events.createdAt} >= ${since}::timestamptz`))
+    .groupBy(cards.id, cards.firstName, cards.shortCode, dayCol)
+    .having(sql`sum(${events.delta}) >= ${UNUSUAL_STAMPS_PER_DAY}`)
+    .orderBy(desc(dayCol))
+    .limit(10);
+  return rows.map((r) => ({ ...r, stamps: Number(r.stamps) }));
+}

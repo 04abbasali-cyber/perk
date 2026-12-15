@@ -5,7 +5,7 @@ import { db } from "@/lib/db/client";
 import { getShopBySlug } from "@/lib/db/queries/shops";
 import { lookupCard, redeemReward, searchCardsByName, stampCard, undoLastStamp } from "@/lib/domain/cards";
 import { RecentlyStamped, isDomainError } from "@/lib/domain/errors";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { STAFF_PIN_SHOP_LIMIT, checkRateLimit, isRateLimited, staffPinFailKey } from "@/lib/security/rate-limit";
 import { scheduleWalletUpdate } from "@/lib/wallet";
 import { clientIp, grantStaffAccess, hasStaffAccess, revokeStaffAccess } from "@/lib/staff/auth";
 import { toCardView, type CardView } from "@/lib/staff/card-view";
@@ -13,6 +13,8 @@ import { cardQrIsCurrent, parseCardQr } from "@/lib/security/card-tokens";
 import { resolveCard } from "@/lib/db/queries/cards";
 import type { Shop } from "@/lib/db/schema";
 import { track } from "@/lib/analytics";
+import { getEnv } from "@/lib/env";
+import { signCounterToken } from "@/lib/security/hmac";
 
 export type ActionResult = CardView | { error: string; recentAt?: string };
 export type NameMatch = { id: string; firstName: string; shortCode: string; stamps: number };
@@ -28,14 +30,27 @@ async function requireStaffShop(slug: string): Promise<Shop> {
 export async function enterStaffPin(slug: string, _prev: PinState, formData: FormData): Promise<PinState> {
   const shop = await getShopBySlug(db, slug);
   if (!shop) return { error: "Shop not found." };
+  // Per café, across all networks: guessing from many phones still locks staff mode for the hour.
+  if (await isRateLimited(db, staffPinFailKey(shop.id), STAFF_PIN_SHOP_LIMIT.limit, STAFF_PIN_SHOP_LIMIT.windowMs)) {
+    return { error: "Staff mode is locked after too many wrong PINs. Try again in an hour, or ask the owner for a new PIN." };
+  }
   const rl = await checkRateLimit(db, `pin:${await clientIp()}`, 10, 15 * 60_000);
   if (!rl.allowed) return { error: "Too many attempts. Wait 15 minutes and try again." };
   const pin = String(formData.get("pin") ?? "").replace(/\D/g, "");
   const a = Buffer.from(pin);
   const b = Buffer.from(shop.staffPin);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return { error: "That PIN isn't right." };
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    await checkRateLimit(db, staffPinFailKey(shop.id), STAFF_PIN_SHOP_LIMIT.limit, STAFF_PIN_SHOP_LIMIT.windowMs);
+    return { error: "That PIN isn't right." };
+  }
   await grantStaffAccess(shop);
   return {};
+}
+
+/** The counter screen asks for a fresh self-stamp link every 30 seconds (staff devices only). */
+export async function counterScanUrl(slug: string): Promise<string> {
+  const shop = await requireStaffShop(slug);
+  return `${getEnv().NEXT_PUBLIC_APP_URL}/${shop.slug}/scan?t=${signCounterToken(shop.qrSecret, shop.slug)}`;
 }
 
 export async function leaveStaffMode(slug: string): Promise<void> {

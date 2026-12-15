@@ -15,13 +15,15 @@ type Props = {
   /** Exact checkbox wording; the server stores the same strings with the consent record. */
   termsLabel: string;
   marketingLabel: string;
+  /** Web card only: the wallet buttons live outside the form (one-tap /add). */
+  webOnly?: boolean;
 };
 
 /**
  * Sign-up: first name, email, optional birthday, the terms box and a separate, unticked offers box.
  * The wallet badges are the submit buttons, so choosing a wallet both signs up and opens the pass.
  */
-export function JoinForm({ action, platform, termsLabel, marketingLabel }: Props) {
+export function JoinForm({ action, platform, termsLabel, marketingLabel, webOnly = false }: Props) {
   const [last, formAction, pending] = useActionState<JoinState, FormData>(action, {});
   // Errors from the last try shouldn't sit on screen while the corrected form is sending.
   const state: JoinState = pending ? { ...last, errors: undefined, error: undefined } : last;
@@ -46,7 +48,7 @@ export function JoinForm({ action, platform, termsLabel, marketingLabel }: Props
       <GoogleWalletBadge height={56} />
     </button>
   );
-  const wallets = platform === "ios" ? [apple] : platform === "android" ? [google] : [apple, google];
+  const wallets = webOnly ? [] : platform === "ios" ? [apple] : platform === "android" ? [google] : [apple, google];
 
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
