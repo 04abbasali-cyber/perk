@@ -51,10 +51,52 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
   const add = sp.add === "apple" ? `/api/cards/${card.id}/apple-pass` : sp.add === "google" ? `/api/cards/${card.id}/google-save` : null;
   const walletNotice = sp.wallet === "google-unavailable" ? "Google Wallet isn't available for this shop yet. Your web card works the same way." : sp.wallet === "google-error" ? "Couldn't open Google Wallet right now. Your web card still works." : null;
 
+  // Still waiting on an email: put the sign-up box first, since this is where they land right after tapping Add to Wallet.
+  const urgent = !card.email || ((gift > 0 || !!lockedReward) && !card.emailConfirmedAt);
+  const notices = (
+    <>
+      {sp.welcome === "1" && <p className="mt-6 rounded-2xl bg-accent-soft/50 p-4 text-[15px] font-medium" role="status">Email confirmed. Your free stamps are on your card.</p>}
+      {gerr && GOOGLE_NOTICES[gerr] && <p className={`mt-6 rounded-2xl p-4 text-[15px] ${gerr === "taken" ? "bg-accent-soft/50 font-medium" : "border border-line bg-paper text-ink-soft"}`} role="status">{GOOGLE_NOTICES[gerr]}</p>}
+    </>
+  );
+  const emailSection = (
+    !card.email ? (
+      <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
+        <p className="font-medium">{lockedReward ? `Add your email to redeem your ${lockedReward}` : gift > 0 ? `Get your ${gift} free ${gift === 1 ? "stamp" : "stamps"}` : "Back up this card"}</p>
+        <p className="mb-4 mt-1 text-sm text-ink-soft">{lockedReward ? `Rewards need a confirmed email.${gift > 0 ? ` You'll get your ${gift} free ${gift === 1 ? "stamp" : "stamps"} too.` : ""}` : gift > 0 ? "Add your name and email, then tap the link we send you. The stamps go straight onto this card." : "Add your email so you can get your card back if you lose your phone."}</p>
+        {google && (
+          <div className="mb-5 space-y-4">
+            <GoogleLink href={gHref("finish")} label={lockedReward ? "Continue with Google" : gift > 0 ? `Get my ${gift} free ${gift === 1 ? "stamp" : "stamps"} with Google` : "Continue with Google"} />
+            <OrDivider />
+          </div>
+        )}
+        <FinishCardForm slug={slug} cardId={card.id} marketingLabel={consentWording("marketing", shop.name)} gift={gift} />
+      </section>
+    ) : (gift > 0 || lockedReward) && !card.emailConfirmedAt ? (
+      <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
+        <p className="font-medium">{lockedReward ? `Confirm your email to redeem your ${lockedReward}` : `Your ${gift} free ${gift === 1 ? "stamp is" : "stamps are"} waiting`}</p>
+        <p className="mb-4 mt-1 text-sm text-ink-soft">{google ? "Tap the link we emailed you on this phone, or confirm with Google if that's a Google address." : `Tap the link we emailed you, on this phone, to ${lockedReward ? "unlock it" : "collect them"}.`}</p>
+        {google && <div className="mb-3"><GoogleLink href={gHref("open")} label="Confirm with Google" /></div>}
+        <SendOpenLink slug={slug} cardId={card.id} maskedEmail={maskEmail(card.email)} />
+      </section>
+    ) : (
+      <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
+        <div className="flex items-center justify-between">
+          <p className="font-medium">Back up this card</p>
+          <Badge tone="ok">Saved</Badge>
+        </div>
+        <p className="mt-1 text-sm text-ink-soft">{`We'll send the link to ${card.email} again if you need it.`}</p>
+        <div className="mt-3"><BackupForm slug={slug} cardId={card.id} defaultEmail={card.email} /></div>
+      </section>
+    )
+  );
+
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
       {add && !(sp.add === "apple" && inAppleWallet) && <AutoAddToWallet href={add} />}
       <ShopHeader shop={pub} subtitle="Your stamp card" />
+      {urgent && notices}
+      {urgent && emailSection}
 
       <section className="mt-6 rounded-3xl p-6 text-white shadow-xl" style={{ background: shop.brandColor }}>
         <div className="flex items-start justify-between">
@@ -88,38 +130,9 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
         <WalletLinks platform={platform} cardId={card.id} inAppleWallet={inAppleWallet} />
       </section>
 
-      {sp.welcome === "1" && <p className="mt-6 rounded-2xl bg-accent-soft/50 p-4 text-[15px] font-medium" role="status">Email confirmed. Your free stamps are on your card.</p>}
-      {gerr && GOOGLE_NOTICES[gerr] && <p className={`mt-6 rounded-2xl p-4 text-[15px] ${gerr === "taken" ? "bg-accent-soft/50 font-medium" : "border border-line bg-paper text-ink-soft"}`} role="status">{GOOGLE_NOTICES[gerr]}</p>}
 
-      {!card.email ? (
-        <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
-          <p className="font-medium">{lockedReward ? `Add your email to redeem your ${lockedReward}` : gift > 0 ? `Get your ${gift} free ${gift === 1 ? "stamp" : "stamps"}` : "Back up this card"}</p>
-          <p className="mb-4 mt-1 text-sm text-ink-soft">{lockedReward ? `Rewards need a confirmed email.${gift > 0 ? ` You'll get your ${gift} free ${gift === 1 ? "stamp" : "stamps"} too.` : ""}` : gift > 0 ? "Add your name and email, then tap the link we send you. The stamps go straight onto this card." : "Add your email so you can get your card back if you lose your phone."}</p>
-          {google && (
-            <div className="mb-5 space-y-4">
-              <GoogleLink href={gHref("finish")} label={lockedReward ? "Continue with Google" : gift > 0 ? `Get my ${gift} free ${gift === 1 ? "stamp" : "stamps"} with Google` : "Continue with Google"} />
-              <OrDivider />
-            </div>
-          )}
-          <FinishCardForm slug={slug} cardId={card.id} marketingLabel={consentWording("marketing", shop.name)} gift={gift} />
-        </section>
-      ) : (gift > 0 || lockedReward) && !card.emailConfirmedAt ? (
-        <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
-          <p className="font-medium">{lockedReward ? `Confirm your email to redeem your ${lockedReward}` : `Your ${gift} free ${gift === 1 ? "stamp is" : "stamps are"} waiting`}</p>
-          <p className="mb-4 mt-1 text-sm text-ink-soft">{google ? "Tap the link we emailed you on this phone, or confirm with Google if that's a Google address." : `Tap the link we emailed you, on this phone, to ${lockedReward ? "unlock it" : "collect them"}.`}</p>
-          {google && <div className="mb-3"><GoogleLink href={gHref("open")} label="Confirm with Google" /></div>}
-          <SendOpenLink slug={slug} cardId={card.id} maskedEmail={maskEmail(card.email)} />
-        </section>
-      ) : (
-        <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
-          <div className="flex items-center justify-between">
-            <p className="font-medium">Back up this card</p>
-            <Badge tone="ok">Saved</Badge>
-          </div>
-          <p className="mt-1 text-sm text-ink-soft">{`We'll send the link to ${card.email} again if you need it.`}</p>
-          <div className="mt-3"><BackupForm slug={slug} cardId={card.id} defaultEmail={card.email} /></div>
-        </section>
-      )}
+      {!urgent && notices}
+      {!urgent && emailSection}
 
       <footer className="mt-auto pt-10 text-center text-xs text-ink-muted">
         <Link href={`/${slug}`} className="underline">{shop.name}</Link> · Powered by <Link href="/" className="underline">{PRODUCT_NAME}</Link> · <Link href="/privacy" className="underline">Privacy</Link>

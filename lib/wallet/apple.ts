@@ -52,11 +52,14 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
       ],
       auxiliaryFields: card.pendingRewards.length > 0 ? [{ key: "ready", label: "READY TO REDEEM", value: summarizeRewards(card.pendingRewards) }] : [],
       backFields: [
+        // First in Pass Details: tapping a lock-screen nudge opens Wallet, not a link, so the link has to be the first thing they see.
+        ...(card.pendingWelcomeStamps > 0 && !card.mergedIntoId
+          ? [{ key: "bonus", label: `${card.pendingWelcomeStamps} free stamps waiting`, value: `Add your email to collect them: ${cardPassLink(appUrl, shop.slug, card)}` }]
+          : card.pendingRewards.length > 0 && !card.emailConfirmedAt && !card.mergedIntoId
+            ? [{ key: "bonus", label: "Unlock your reward", value: `${card.email ? "Confirm" : "Add"} your email to redeem it: ${cardPassLink(appUrl, shop.slug, card)}` }]
+            : []),
         // Changes on every stamp, reward and redemption; changeMessage makes iOS show it on the lock screen.
         { key: "latest", label: "Latest", value: card.mergedIntoId ? `Merged into your other ${shop.name} card. You can delete this one.` : latestLine(shop, card), changeMessage: "%@" },
-        ...(card.pendingWelcomeStamps > 0
-          ? [{ key: "bonus", label: `${card.pendingWelcomeStamps} free stamps waiting`, value: `Add your email to collect them: ${cardPassLink(appUrl, shop.slug, card)}` }]
-          : []),
         { key: "shop", label: "Shop", value: shop.name },
         { key: "code", label: "Card code", value: card.shortCode },
         { key: "link", label: "Open my card", value: cardPassLink(appUrl, shop.slug, card) },
