@@ -231,10 +231,11 @@ export function LandingMotion() {
           place(0);
           const walkTl = gsap.timeline({
             defaults: { ease: "none" },
-            // Wide screens hold the map in place while the walk plays; phones just scrub through it.
+            // Wide screens hold the map in place while the walk plays. Phones scrub through it, finishing
+            // while the map's top is still just under the floating header so the whole scene is on screen.
             scrollTrigger: wide
               ? { trigger: walk, start: "center 55%", end: "+=1100", pin: true, scrub: 0.8, anticipatePin: 1 }
-              : { trigger: walk, start: "top 80%", end: "bottom 30%", scrub: 0.8 },
+              : { trigger: walk, start: "top 85%", end: "top 18%", scrub: 0.8 },
           });
           walkTl
             .to(pos, { p: 1, duration: 6, onUpdate: () => place(pos.p) }, 0)
@@ -283,7 +284,9 @@ export function LandingMotion() {
               gsap.timeline()
                 .to(bars, { strokeDashoffset: 0, duration: 0.32, ease: "power2.in", stagger: 0.16 })
                 .to(slash, { strokeDashoffset: 0, duration: 0.45, ease: "power3.out" }, "+=0.12")
-                .from(q(".pl-final-title, .pl-final-sub, .pl-final .pl-btn", final), { y: 30, autoAlpha: 0, duration: 0.8, ease: "expo.out", stagger: 0.08 }, 0.2);
+                // fromTo with a fixed end: a plain .from() that runs twice reads the half-moved spot as its end and
+                // leaves the button stranded low. clearProps hands transform back to the CSS press effect.
+                .fromTo(q(".pl-final-title, .pl-final-sub, .pl-final-ctas", final), { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.8, ease: "expo.out", stagger: 0.08, clearProps: "transform" }, 0.2);
             },
           });
         }

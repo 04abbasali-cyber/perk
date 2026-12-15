@@ -352,7 +352,8 @@
 .pl-styles { margin-top: 64px; }
 .pl-styles-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .pl-styles-title { margin: 0; font-family: var(--display); font-size: 24px; letter-spacing: -0.015em; color: var(--green); }
-.pl-styles-nav { display: flex; gap: 8px; }
+.pl-styles-nav { display: flex; gap: 8px; flex: none; }
+.pl-styles-nav button { flex: none; }
 .pl-styles-nav button { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--paper-2); color: var(--green); cursor: pointer; transition: background-color 0.2s, transform 0.2s var(--spring); }
 .pl-styles-nav button:hover { background: var(--paper-3); }
 .pl-styles-nav button:active { transform: scale(0.92); }
@@ -378,10 +379,16 @@
 .pl-styles-cta { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 16px; border-radius: 999px; background: var(--green); color: var(--paper); font-size: 15px; font-weight: 500; text-decoration: none; transition: background-color 0.2s; }
 .pl-styles-cta:hover { background: #173b2c; }
 .pl-styles-cta:focus-visible { outline: 3px solid var(--brick); outline-offset: 3px; }
+.pl-styles-cta { white-space: nowrap; }
+/* Phones swipe the row, so the arrows go and the button drops under the title. */
+@media (max-width: 560px) {
+  .pl-styles-head { flex-wrap: wrap; }
+  .pl-styles-nav button { display: none; }
+}
 .pl-ticket-note { margin: 14px 0 0; font-size: 14px; color: var(--ink-soft); }
 .pl-ticket-note a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
 .pl-final-ctas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 20px; }
-.pl-final-link { color: inherit; opacity: 0.85; text-decoration: underline; text-underline-offset: 4px; }
+.pl-final-link { display: inline-block; padding: 8px 0; color: inherit; opacity: 0.85; text-decoration: underline; text-underline-offset: 4px; }
 .pl-final-link:hover { opacity: 1; }
 
 /* ── Notifications ── */
@@ -454,7 +461,8 @@
 .pl-footer-inner { max-width: var(--max); margin: 0 auto; padding: 32px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; }
 .pl-footer .pl-brand { color: var(--paper); font-size: 19px; }
 .pl-footer .pl-brand-mark { color: var(--paper); width: 26px; }
-.pl-footer nav { display: flex; gap: 22px; }
+.pl-footer nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.pl-footer nav a { padding: 10px 0; }
 .pl-footer nav a:hover { color: var(--paper); }
 .pl-footer p { flex-basis: 100%; margin: 0; font-size: 12px; opacity: 0.8; }
 

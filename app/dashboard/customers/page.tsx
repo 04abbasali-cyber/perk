@@ -22,7 +22,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/dashbo
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Customers</h1>
-          <p className="text-ink-soft">Every card, most recent visit first. Click a row to see history or fix a stamp.</p>
+          <p className="text-ink-soft">Every card, most recent visit first. Open one to see its history or fix a stamp.</p>
         </div>
         <form className="w-full sm:w-72">
           <Input name="q" defaultValue={q} placeholder="Search by name, email or card code" aria-label="Search customers" />

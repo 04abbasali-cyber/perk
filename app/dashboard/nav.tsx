@@ -37,7 +37,7 @@ const ITEMS = [
 export function DashNav() {
   const path = usePathname();
   return (
-    <nav aria-label="Dashboard" className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-visible lg:px-3 lg:pb-6">
+    <nav aria-label="Dashboard" className="grid grid-cols-5 gap-1 px-3 pb-3 lg:flex lg:flex-col lg:overflow-visible lg:px-3 lg:pb-6">
       <p className="hidden px-3 pb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-cream/45 lg:block">Menu</p>
       {ITEMS.map((it) => {
         const active = it.href === "/dashboard" ? path === "/dashboard" : path.startsWith(it.href);
@@ -46,7 +46,7 @@ export function DashNav() {
             key={it.href}
             href={it.href}
             aria-current={active ? "page" : undefined}
-            className={`group flex items-center gap-3 whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium transition-colors lg:rounded-xl ${
+            className={`group flex items-center justify-center gap-3 whitespace-nowrap rounded-full px-1 py-2.5 text-[12px] font-medium transition-colors min-[380px]:text-[13px] sm:text-sm lg:justify-start lg:rounded-xl lg:px-3 lg:py-2 ${
               active ? "bg-cream text-accent" : "text-cream/75 hover:bg-white/10 hover:text-cream"
             }`}
           >

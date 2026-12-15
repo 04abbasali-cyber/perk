@@ -112,7 +112,7 @@ export default function MarketingPage() {
                 <li data-step>
                   <span className="pl-step-num">01</span>
                   <h3>Scan the counter stand</h3>
-                  <p>Customers point their camera at the QR, type a first name and email, and tap Add to Wallet. About twenty seconds.</p>
+                  <p>Customers point their camera at the QR and tap Add. The card lands in Apple Wallet or Google Wallet in a few seconds, no typing.</p>
                 </li>
                 <li data-step>
                   <span className="pl-step-num">02</span>
@@ -305,7 +305,7 @@ export default function MarketingPage() {
             <h2 id="faq-title" className="pl-h2">Questions owners ask.</h2>
           </div>
           <div className="pl-faq-list">
-            <Faq q="Do my customers need to download an app?" a="No. They scan the QR on your counter stand, type a first name and email, and the card goes straight into Apple Wallet or Google Wallet." />
+            <Faq q="Do my customers need to download an app?" a="No. They scan the QR on your counter stand, tap Add, and the card goes straight into Apple Wallet or Google Wallet. Adding an email afterwards lets them redeem rewards and get the card back on a new phone." />
             <Faq q="Do I need a scanner or a tablet?" a="No. Staff use any phone with a camera. They open the staff page with a PIN, point it at the customer's card and tap +1." />
             <Faq q="Does it work on Android?" a="Yes. iPhones get an Apple Wallet card, Android phones get a Google Wallet card. Same stamps, same rewards." />
             <Faq q="What happens after the 60 days?" a="If you're happy, it's CA$39 a month. If not, we switch it off and send you your customer list. No contract either way." />
