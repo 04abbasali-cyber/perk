@@ -188,7 +188,8 @@ export async function openCardHere(slug: string, cardId: string, token: string):
   await setCardCookie(shop.id, cardId);
   // Tapping a link that only went to the card's inbox proves the email; held welcome stamps land now.
   const confirmed = await confirmCardEmail(db, shop.id, cardId);
-  if (confirmed.granted > 0 || confirmed.rewardEarned) scheduleWalletUpdate(shop, confirmed.card);
+  // Also refresh when it was unconfirmed: the pass drops its "confirm to redeem" line.
+  if (confirmed.granted > 0 || confirmed.rewardEarned || !card.emailConfirmedAt) scheduleWalletUpdate(shop, confirmed.card);
   track("card_email_confirmed", { welcome_granted: confirmed.granted }, { shopSlug: slug });
   redirect(`/${slug}/card/${cardId}${confirmed.granted > 0 ? "?welcome=1" : ""}`);
 }

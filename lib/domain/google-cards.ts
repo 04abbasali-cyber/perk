@@ -36,7 +36,7 @@ export async function applyGoogleIntent(
 
   const confirm = async (cardId: string, hold: boolean, notice?: GoogleNotice): Promise<GoogleOutcome> => {
     const r = await confirmCardEmail(db, shop.id, cardId, now);
-    return { cardId, hold, granted: r.granted, changed: r.granted > 0 || r.rewardEarned ? r.card : undefined, notice };
+    return { cardId, hold, granted: r.granted, changed: r.granted > 0 || r.rewardEarned || r.card.pendingRewards.length > 0 ? r.card : undefined, notice };
   };
 
   const finish = async (card: Card): Promise<GoogleOutcome> => {

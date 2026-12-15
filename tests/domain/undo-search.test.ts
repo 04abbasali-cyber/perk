@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { createTestDb } from "../helpers/db";
+import { confirmTestEmail, createTestDb } from "../helpers/db";
 import { createShopForOwner } from "@/lib/db/queries/shops";
 import { createCard, stampCard, undoLastStamp, searchCardsByName, adjustStamps, redeemReward, UNDO_WINDOW_MS } from "@/lib/domain/cards";
 import { NothingToUndo, RecentlyStamped } from "@/lib/domain/errors";
@@ -50,6 +50,7 @@ describe("staff undo", () => {
     await expect(undoLastStamp(t.db, shop.id, card.id, staff, new Date(now.getTime() + UNDO_WINDOW_MS + 1))).rejects.toBeInstanceOf(NothingToUndo);
 
     await stampCard(t.db, shop.id, card.id, staff, new Date(now.getTime() + 20 * MIN));
+    await confirmTestEmail(t.db, card.id);
     await redeemReward(t.db, shop.id, card.id, staff, new Date(now.getTime() + 20 * MIN + 1000));
     await expect(undoLastStamp(t.db, shop.id, card.id, staff, new Date(now.getTime() + 20 * MIN + 2000))).rejects.toBeInstanceOf(NothingToUndo);
 

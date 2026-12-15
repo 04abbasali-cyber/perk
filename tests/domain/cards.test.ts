@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { createTestDb, fakeShop } from "../helpers/db";
+import { confirmTestEmail, createTestDb, fakeShop } from "../helpers/db";
 import { shops, events } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { createCard, lookupCard, stampCard, redeemReward, adjustStamps } from "@/lib/domain/cards";
-import { CardNotFound, CooldownActive, NoRewardAvailable } from "@/lib/domain/errors";
+import { CardNotFound, CooldownActive, EmailRequired, NoRewardAvailable } from "@/lib/domain/errors";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let shopA: string, shopB: string, customerShop: string, tieredShop: string;
@@ -106,6 +106,7 @@ describe("redeemReward", () => {
     const { card } = await createCard(t.db, shopA);
     await expect(redeemReward(t.db, shopA, card.id, barista)).rejects.toBeInstanceOf(NoRewardAvailable);
     for (let i = 0; i < 5; i++) await stampCard(t.db, shopA, card.id, barista, at(i * 10));
+    await confirmTestEmail(t.db, card.id);
     const r = await redeemReward(t.db, shopA, card.id, barista, at(100));
     expect(r.card.pendingRewards).toEqual([]);
     expect(r.redeemed).toBe("Free coffee");
@@ -115,10 +116,23 @@ describe("redeemReward", () => {
   it("redeems a specific tier by label and rejects labels that aren't banked", async () => {
     const { card } = await createCard(t.db, tieredShop);
     for (let i = 0; i < 10; i++) await stampCard(t.db, tieredShop, card.id, barista, at(i * 10));
+    await confirmTestEmail(t.db, card.id);
     await expect(redeemReward(t.db, tieredShop, card.id, barista, at(200), "Cake")).rejects.toBeInstanceOf(NoRewardAvailable);
     const r = await redeemReward(t.db, tieredShop, card.id, barista, at(200), "Free gelato");
     expect(r.redeemed).toBe("Free gelato");
     expect(r.card.pendingRewards).toEqual(["Free coffee"]);
+  });
+  it("refuses until the card has a confirmed email, and keeps the reward banked", async () => {
+    const { card } = await createCard(t.db, shopA, { email: "unconfirmed@example.com" });
+    for (let i = 0; i < 5; i++) await stampCard(t.db, shopA, card.id, barista, at(i * 10));
+    await expect(redeemReward(t.db, shopA, card.id, barista, at(100))).rejects.toBeInstanceOf(EmailRequired);
+    const { card: guest } = await createCard(t.db, shopA);
+    for (let i = 0; i < 5; i++) await stampCard(t.db, shopA, guest.id, barista, at(i * 10));
+    await expect(redeemReward(t.db, shopA, guest.id, barista, at(100))).rejects.toBeInstanceOf(EmailRequired);
+    const still = await lookupCard(t.db, shopA, guest.id);
+    expect(still?.pendingRewards).toEqual(["Free coffee"]);
+    await confirmTestEmail(t.db, card.id, "unconfirmed@example.com");
+    expect((await redeemReward(t.db, shopA, card.id, barista, at(100))).redeemed).toBe("Free coffee");
   });
 });
 

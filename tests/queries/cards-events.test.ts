@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { createTestDb } from "../helpers/db";
+import { confirmTestEmail, createTestDb } from "../helpers/db";
 import { createShopForOwner } from "@/lib/db/queries/shops";
 import { listCards, setCardEmail, getCardByIdAny } from "@/lib/db/queries/cards";
 import { getShopStats, listEvents } from "@/lib/db/queries/events";
@@ -24,6 +24,7 @@ describe("cards + events queries", () => {
     // 3 stamps on a today → reward; 1 stamp on b 3 days ago
     for (let i = 0; i < 3; i++) await stampCard(t.db, shopId, a.id, barista, new Date(NOW.getTime() + i * 10_000));
     await stampCard(t.db, shopId, b.id, barista, new Date(NOW.getTime() - 3 * 86_400_000));
+    await confirmTestEmail(t.db, a.id, "alice@example.com");
     await redeemReward(t.db, shopId, a.id, barista, new Date(NOW.getTime() + 60_000));
 
     const s = await getShopStats(t.db, shopId, new Date(NOW.getTime() + 120_000));

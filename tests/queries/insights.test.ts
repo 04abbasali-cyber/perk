@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { createTestDb } from "../helpers/db";
+import { confirmTestEmail, createTestDb } from "../helpers/db";
 import { createShopForOwner } from "@/lib/db/queries/shops";
 import { createCard, stampCard, redeemReward, adjustStamps } from "@/lib/domain/cards";
 import { getInsights, getPulse, oneCoffeeAway, notSeenLately } from "@/lib/db/queries/insights";
@@ -21,6 +21,7 @@ describe("owner insights", () => {
     await stampCard(t.db, shop.id, a.id, staff, now);
     await stampCard(t.db, shop.id, b.id, staff, new Date(now.getTime() + DAY));
     await adjustStamps(t.db, shop.id, b.id, 3, "fix", { source: "owner_adjust" });
+    await confirmTestEmail(t.db, b.id);
     await redeemReward(t.db, shop.id, b.id, staff, new Date(now.getTime() + DAY));
 
     const s = await getInsights(t.db, shop.id, new Date(now.getTime() + DAY));

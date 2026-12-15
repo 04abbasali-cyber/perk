@@ -26,6 +26,9 @@ export class NothingToUndo extends DomainError {
 export class NoRewardAvailable extends DomainError {
   constructor() { super("no_reward", "No reward available to redeem."); }
 }
+export class EmailRequired extends DomainError {
+  constructor() { super("email_required", "This card needs a confirmed email before a reward can be redeemed."); }
+}
 export class InvalidPin extends DomainError {
   constructor() { super("invalid_pin", "That PIN isn't right."); }
 }

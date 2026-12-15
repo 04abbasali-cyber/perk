@@ -87,7 +87,7 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
           <div className="flex items-start justify-between">
             <div>
               <p className="text-2xl font-semibold tracking-[-0.01em]">{card.firstName ?? "Guest"}</p>
-              {!card.firstName && <p className="text-sm text-ink-muted">No email yet. Tell them to add one on their card for free stamps.</p>}
+              {card.email === "none" && <p className="text-sm text-ink-muted">No email yet. Tell them to add one on their card for free stamps.</p>}
               <p className={card.firstName ? "font-mono text-sm tracking-[0.2em] text-ink-muted" : "font-mono text-lg tracking-[0.2em]"}>{card.shortCode.slice(0, 4)}-{card.shortCode.slice(4)}</p>
               <p className="text-sm text-ink-soft">{card.lastStampedAt ? `Last stamp ${new Date(card.lastStampedAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })}` : "New card"}</p>
             </div>
@@ -101,6 +101,12 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
             <p className="mt-4 rounded-xl bg-accent-soft px-3 py-2 text-sm font-medium text-accent-strong">
               Ready to redeem: {countRewards(card.pendingRewards).map((r) => (r.count > 1 ? `${r.reward} ×${r.count}` : r.reward)).join(" · ")}
             </p>
+          )}
+          {card.rewardsAvailable > 0 && card.email !== "confirmed" && (
+            <div role="alert" className="mt-3 rounded-xl border border-brick/30 bg-brick/5 p-3 text-sm">
+              <p className="font-medium text-ink">{card.email === "none" ? "Needs an email to redeem" : "Email not confirmed yet"}</p>
+              <p className="mt-0.5 text-ink-soft">{card.email === "none" ? "Ask them to open their card and add an email. Continue with Google takes one tap." : "Ask them to tap the link we emailed, or confirm with Google on their card."} Then scan again.</p>
+            </div>
           )}
           {error && <p className="mt-3 text-sm text-danger">{error}</p>}
           {recentAt && (
@@ -122,7 +128,7 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
               <Button size="lg" variant="secondary" disabled>Redeem</Button>
             ) : (
               countRewards(card.pendingRewards).map((r) => (
-                <Button key={r.reward} size="lg" variant="secondary" disabled={pending} onClick={() => redeem(r.reward)}>
+                <Button key={r.reward} size="lg" variant="secondary" disabled={pending || card.email !== "confirmed"} onClick={() => redeem(r.reward)}>
                   Redeem {r.reward}{r.count > 1 ? ` (${r.count} banked)` : ""}
                 </Button>
               ))

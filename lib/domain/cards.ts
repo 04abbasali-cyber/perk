@@ -1,7 +1,7 @@
 import { and, desc, eq, ilike, isNull, lt, sql } from "drizzle-orm";
 import type { Db, DbOrTx, Tx } from "@/lib/db/client";
 import { cards, consents, events, shops, walletRegistrations, type Card, type Event, type EventSource, type NewCard, type NewEvent, type Shop } from "@/lib/db/schema";
-import { CardNotFound, CooldownActive, NoRewardAvailable, NothingToUndo, RecentlyStamped, ShopNotFound } from "./errors";
+import { CardNotFound, CooldownActive, EmailRequired, NoRewardAvailable, NothingToUndo, RecentlyStamped, ShopNotFound } from "./errors";
 import { applyStamp } from "./tiers";
 import { generateShortCode, looksLikeShortCode, normalizeShortCode } from "@/lib/security/short-code";
 import { randomToken } from "@/lib/security/random";
@@ -246,6 +246,20 @@ export async function mergeDeviceCards(db: Db, deviceId: string, now: Date = new
   return out;
 }
 
+/**
+ * The pass just landed in Wallet: flag the one-time "free stamps waiting" nudge and bump updatedAt so the
+ * device re-fetches a pass whose Latest line changed (that change is what iOS shows on the lock screen).
+ * Returns the card when the nudge applies, otherwise null.
+ */
+export async function markWelcomeNudge(db: DbOrTx, cardId: string, now: Date = new Date()): Promise<Card | null> {
+  const [card] = await db
+    .update(cards)
+    .set({ welcomeNudgedAt: now, updatedAt: now })
+    .where(and(eq(cards.id, cardId), isNull(cards.email), isNull(cards.welcomeNudgedAt), isNull(cards.mergedIntoId), sql`${cards.pendingWelcomeStamps} > 0`))
+    .returning();
+  return card ?? null;
+}
+
 /** Scan-to-Wallet cards nobody kept: no email, never stamped, not in a wallet, older than a week. `null` = every shop. */
 export async function pruneAbandonedCards(db: DbOrTx, shopId: string | null, now: Date = new Date()): Promise<void> {
   const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
@@ -405,6 +419,8 @@ export async function redeemReward(db: Db, shopId: string, cardId: string, who: 
     const { card } = await lockCard(tx, shopId, cardId);
     const idx = reward === undefined ? (card.pendingRewards.length ? 0 : -1) : card.pendingRewards.indexOf(reward);
     if (idx < 0) throw new NoRewardAvailable();
+    // Rewards are the reason to sign up: no confirmed email, no free coffee.
+    if (!card.email || !card.emailConfirmedAt) throw new EmailRequired();
     const label = card.pendingRewards[idx];
     const remaining = [...card.pendingRewards.slice(0, idx), ...card.pendingRewards.slice(idx + 1)];
     const [updated] = await tx.update(cards).set({ pendingRewards: remaining, updatedAt: now }).where(eq(cards.id, cardId)).returning();

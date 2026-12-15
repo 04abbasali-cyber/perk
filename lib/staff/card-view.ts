@@ -15,6 +15,8 @@ export type CardView = {
   /** Banked, unredeemed reward labels. */
   pendingRewards: string[];
   rewardsAvailable: number;
+  /** "none" = no email yet, "unconfirmed" = link not tapped yet. Rewards redeem only when "confirmed". */
+  email: "none" | "unconfirmed" | "confirmed";
   lastStampedAt: string | null;
   duplicate?: boolean;
   rewardEarned?: boolean;
@@ -35,6 +37,7 @@ export function toCardView(shop: Pick<Shop, "stampsRequired" | "rewardText" | "r
     milestones: bonusStampPositions(shop),
     pendingRewards: card.pendingRewards,
     rewardsAvailable: card.pendingRewards.length,
+    email: !card.email ? "none" : card.emailConfirmedAt ? "confirmed" : "unconfirmed",
     lastStampedAt: card.lastStampedAt ? card.lastStampedAt.toISOString() : null,
     ...extra,
   };

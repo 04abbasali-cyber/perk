@@ -67,11 +67,20 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
   };
 }
 
-/** The lock-screen line: progress, plus a nudge while welcome stamps wait on an email. */
-function latestLine(shop: Shop, card: Card): string {
-  const line = statusLine(card.stamps, card.pendingRewards, rewardTiers(shop));
+/**
+ * The Latest field. iOS shows it on the lock screen whenever it changes, so the email nudge rides on two
+ * moments only: once right after the pass lands in Wallet, and whenever a reward is ready but can't be
+ * redeemed yet. Ordinary stamps show plain progress.
+ */
+export function latestLine(shop: Pick<Shop, "stampsRequired" | "rewardText" | "rewardTiers">, card: Pick<Card, "stamps" | "pendingRewards" | "pendingWelcomeStamps" | "email" | "emailConfirmedAt" | "welcomeNudgedAt" | "lastStampedAt">): string {
+  if (card.pendingRewards.length > 0 && !(card.email && card.emailConfirmedAt)) {
+    const reward = card.pendingRewards[card.pendingRewards.length - 1];
+    return `${reward} is ready. ${card.email ? "Confirm your email" : "Add your email"} to redeem it.`;
+  }
   const n = card.pendingWelcomeStamps;
-  return n > 0 ? `${line} Add your email for ${n} free ${n === 1 ? "stamp" : "stamps"}.` : line;
+  const noStampSinceNudge = card.welcomeNudgedAt && (!card.lastStampedAt || card.lastStampedAt <= card.welcomeNudgedAt);
+  if (n > 0 && !card.email && noStampSinceNudge) return `${n} free ${n === 1 ? "stamp" : "stamps"} waiting. Add your email to collect them.`;
+  return statusLine(card.stamps, card.pendingRewards, rewardTiers(shop));
 }
 
 export function isAppleConfigured(): boolean {

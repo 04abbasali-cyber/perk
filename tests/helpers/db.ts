@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -14,4 +15,9 @@ export async function createTestDb() {
 
 export function fakeShop(overrides: Partial<schema.NewShop> = {}): schema.NewShop {
   return { slug: "blue-bottle", name: "Blue Bottle", staffPin: "123456", qrSecret: "qr-secret", ...overrides };
+}
+
+/** Give a card a confirmed email, as if its owner tapped the emailed link. Rewards only redeem after this. */
+export async function confirmTestEmail(db: Db, cardId: string, email = `${cardId}@example.com`): Promise<void> {
+  await db.update(schema.cards).set({ email, emailConfirmedAt: new Date() }).where(eq(schema.cards.id, cardId));
 }

@@ -71,6 +71,13 @@
       "when": 1797286841867,
       "tag": "0009_counter_qr",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797302467903,
+      "tag": "0010_welcome_nudge",
+      "breakpoints": true
     }
   ]
 }

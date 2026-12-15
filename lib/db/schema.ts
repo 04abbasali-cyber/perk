@@ -138,6 +138,8 @@ export const cards = pgTable(
     pendingWelcomeStamps: integer("pending_welcome_stamps").notNull().default(0),
     /** When the owner tapped the emailed link, proving the address is theirs. */
     emailConfirmedAt: timestamp("email_confirmed_at", { withTimezone: true }),
+    /** When the "free stamps waiting" lock-screen nudge went out, right after the pass first landed in Wallet. */
+    welcomeNudgedAt: timestamp("welcome_nudged_at", { withTimezone: true }),
     /** Set when this guest card was folded into another card on the same phone; its pass shows as voided. */
     mergedIntoId: uuid("merged_into_id"),
     lastStampedAt: timestamp("last_stamped_at", { withTimezone: true }),

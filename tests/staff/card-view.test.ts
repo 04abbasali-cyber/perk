@@ -16,10 +16,13 @@ describe("toCardView", () => {
       milestones: [5],
       pendingRewards: ["Free coffee"],
       rewardsAvailable: 1,
+      email: "none",
       lastStampedAt: "2026-01-01T00:00:00.000Z",
       duplicate: true,
     });
     expect(toCardView(shop, { ...card, lastStampedAt: null }).lastStampedAt).toBeNull();
     expect(toCardView(shop, { ...card, firstName: null }).firstName).toBeNull();
+    expect(toCardView(shop, { ...card, email: "a@b.c", emailConfirmedAt: null }).email).toBe("unconfirmed");
+    expect(toCardView(shop, { ...card, email: "a@b.c", emailConfirmedAt: new Date() }).email).toBe("confirmed");
   });
 });
