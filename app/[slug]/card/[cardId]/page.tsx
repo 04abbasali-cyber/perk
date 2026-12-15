@@ -21,6 +21,7 @@ import { RewardTiersList, pendingRewardsLabel } from "@/components/reward-tiers"
 import { bonusStampPositions } from "@/lib/domain/tiers";
 import { PRODUCT_NAME } from "@/lib/site";
 import { googleSignInEnabled } from "@/lib/auth/providers";
+import { googlePassSaved } from "@/lib/wallet/google";
 import { GoogleLink, OrDivider } from "@/components/google-button";
 
 export async function generateMetadata({ params }: PageProps<"/[slug]/card/[cardId]">) {
@@ -47,6 +48,8 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
   const gift = card.pendingWelcomeStamps;
   // A reward is waiting but can't be redeemed until the email is confirmed.
   const lockedReward = card.pendingRewards.length > 0 && !card.emailConfirmedAt ? card.pendingRewards[card.pendingRewards.length - 1] : null;
+  // Back from saving to Google Wallet without the page's own check (e.g. a fresh load): send the welcome nudge now.
+  if (card.googleObjectId && !card.email && !card.welcomeNudgedAt && gift > 0) await googlePassSaved(shop, card).catch((e) => console.error("[google] saved check failed", e));
   const inAppleWallet = (await db.select({ id: walletRegistrations.cardId }).from(walletRegistrations).where(eq(walletRegistrations.cardId, card.id)).limit(1)).length > 0;
   const add = sp.add === "apple" ? `/api/cards/${card.id}/apple-pass` : sp.add === "google" ? `/api/cards/${card.id}/google-save` : null;
   const walletNotice = sp.wallet === "google-unavailable" ? "Google Wallet isn't available for this shop yet. Your web card works the same way." : sp.wallet === "google-error" ? "Couldn't open Google Wallet right now. Your web card still works." : null;

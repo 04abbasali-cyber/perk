@@ -61,6 +61,8 @@ export function AutoAddToWallet({ href, slug, cardId }: { href: string; slug: st
       setTimeout(() => void check([2500, 4000, 8000]), 1500);
     };
     window.addEventListener("focus", onReturn);
+    // Google Wallet's save page navigates away; coming back may restore this page from the back cache.
+    window.addEventListener("pageshow", onReturn);
     document.addEventListener("visibilitychange", onReturn);
     // Not cleared on unmount: React's dev double-run would otherwise cancel it and the ref stops a retry.
     setTimeout(() => window.location.assign(href), 350);

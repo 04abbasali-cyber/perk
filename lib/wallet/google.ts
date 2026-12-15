@@ -11,6 +11,7 @@ import type { PassArtifact, WalletProvider } from "./types";
 import { describeTiers, summarizeRewards } from "@/lib/domain/tiers";
 import { PRODUCT_NAME } from "@/lib/site";
 import { nearbyLocation } from "./nearby";
+import { markWelcomeNudge } from "@/lib/domain/cards";
 
 const API = "https://walletobjects.googleapis.com/walletobjects/v1";
 const SCOPE = "https://www.googleapis.com/auth/wallet_object.issuer";
@@ -58,11 +59,61 @@ export function buildLoyaltyObject(shop: Shop, card: Card, issuerId: string, app
       contentDescription: { defaultValue: { language: "en", value: `${card.stamps} of ${shop.stampsRequired} stamps` } },
     },
     textModulesData: [
+      ...(emailPrompt(card) ? [{ id: "email", ...emailPrompt(card)! }] : []),
       { id: "reward", header: "Reward", body: describeTiers(shop) },
       ...(card.pendingRewards.length > 0 ? [{ id: "ready", header: "Ready to redeem", body: summarizeRewards(card.pendingRewards) }] : []),
     ],
-    linksModuleData: { uris: [{ id: "card", uri: cardPassLink(appUrl, shop.slug, card), description: "Open my card" }] },
+    linksModuleData: { uris: [{ id: "card", uri: cardPassLink(appUrl, shop.slug, card), description: emailPrompt(card) ? "Add my email" : "Open my card" }] },
   };
+}
+
+type EmailCard = Pick<Card, "email" | "emailConfirmedAt" | "pendingWelcomeStamps" | "pendingRewards">;
+
+/** The pass-details prompt while the card still needs an email: a locked reward first, then waiting welcome stamps. */
+export function emailPrompt(card: EmailCard): { header: string; body: string } | null {
+  if (card.pendingRewards.length > 0 && !(card.email && card.emailConfirmedAt)) {
+    return { header: "Unlock your reward", body: `${card.pendingRewards[card.pendingRewards.length - 1]} is ready. ${card.email ? "Confirm" : "Add"} your email to redeem it.` };
+  }
+  const n = card.pendingWelcomeStamps;
+  if (n > 0 && !card.email) return { header: `${n} free ${n === 1 ? "stamp" : "stamps"} waiting`, body: "Add your email to collect them." };
+  return null;
+}
+
+/** The one notification a reward that can't be redeemed yet gets. Its id makes it once per reward count. */
+export function lockedRewardMessage(card: EmailCard): { id: string; header: string; body: string } | null {
+  if (card.pendingRewards.length === 0 || (card.email && card.emailConfirmedAt)) return null;
+  const reward = card.pendingRewards[card.pendingRewards.length - 1];
+  return { id: `locked-${card.pendingRewards.length}`, header: `${reward} is ready`, body: `${card.email ? "Confirm" : "Add"} your email to redeem it. Tap Add my email below.` };
+}
+
+type GoogleMessage = { id: string; header: string; body: string };
+type ObjectResponse = { messages?: Array<{ id?: string }> };
+
+/** Adds a notifying message unless one with that id is already on the pass. Google allows about 3 a day. */
+async function notifyOnce(objectId: string, have: ObjectResponse | undefined, m: GoogleMessage): Promise<void> {
+  if (have?.messages?.some((x) => x.id === m.id)) return;
+  await client().request({ url: `${API}/loyaltyObject/${objectId}/addMessage`, method: "POST", data: { message: { ...m, messageType: "TEXT_AND_NOTIFY" } } });
+}
+
+/**
+ * Google has no "pass was saved" callback we use, so the card page asks: once the object exists, send the
+ * one-time "free stamps waiting" notification (guarded by welcomeNudgedAt, shared with Apple). True when saved.
+ */
+export async function googlePassSaved(shop: Shop, card: Card): Promise<boolean> {
+  if (!isGoogleConfigured() || !card.googleObjectId || getEnv().WALLET_DRY_RUN_BOOL) return false;
+  let obj: ObjectResponse;
+  try {
+    obj = (await client().request<ObjectResponse>({ url: `${API}/loyaltyObject/${card.googleObjectId}`, method: "GET" })).data;
+  } catch (err) {
+    if ((err as { response?: { status?: number } }).response?.status === 404) return false; // link made, never saved
+    throw err;
+  }
+  const n = card.pendingWelcomeStamps;
+  if (!card.email && !card.welcomeNudgedAt && n > 0) {
+    const marked = await markWelcomeNudge(db, card.id);
+    if (marked) await notifyOnce(card.googleObjectId, obj, { id: "welcome", header: `${n} free ${n === 1 ? "stamp" : "stamps"} waiting`, body: "Add your email to collect them. Tap Add my email below." });
+  }
+  return true;
 }
 
 /** Signed "Save to Google Wallet" JWT. Includes the class so demo-mode issuers work without a pre-created class. */
@@ -150,11 +201,14 @@ export const googleWallet: WalletProvider = {
     if (!isGoogleConfigured() || !card.googleObjectId) return;
     const body = buildLoyaltyObject(shop, card, e.GOOGLE_WALLET_ISSUER_ID!, e.NEXT_PUBLIC_APP_URL);
     if (e.WALLET_DRY_RUN_BOOL) return console.log("[google] dry-run: would PATCH object", card.googleObjectId);
+    let updated: ObjectResponse;
     try {
-      await client().request({ url: `${API}/loyaltyObject/${card.googleObjectId}`, method: "PATCH", data: body });
+      updated = (await client().request<ObjectResponse>({ url: `${API}/loyaltyObject/${card.googleObjectId}`, method: "PATCH", data: body })).data;
     } catch (err) {
       if ((err as { response?: { status?: number } }).response?.status === 404) return; // never saved
       throw err;
     }
+    const locked = lockedRewardMessage(card);
+    if (locked) await notifyOnce(card.googleObjectId, updated, locked);
   },
 };

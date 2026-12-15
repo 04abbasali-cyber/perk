@@ -11,6 +11,7 @@ import { consentWording } from "@/lib/domain/consent";
 import { maskEmail, parseJoinForm, type JoinFieldErrors } from "@/lib/validation/join";
 import { holdsCard, readCardCookie, setCardCookie } from "@/lib/cookies/card-cookie";
 import { walletRegistrations } from "@/lib/db/schema";
+import { googlePassSaved } from "@/lib/wallet/google";
 import { eq } from "drizzle-orm";
 import { signOpenToken, verifyOpenToken, OPEN_LINK_TTL_MS } from "@/lib/security/card-tokens";
 import { checkRateLimit } from "@/lib/security/rate-limit";
@@ -303,5 +304,7 @@ export async function cardStatus(slug: string, cardId: string): Promise<CardStat
   const card = await getCard(db, shop.id, cardId);
   if (card?.mergedIntoId) return { movedTo: `/${slug}/card/${cardId}/follow`, inWallet: true };
   const reg = await db.select({ id: walletRegistrations.cardId }).from(walletRegistrations).where(eq(walletRegistrations.cardId, cardId)).limit(1);
-  return { inWallet: reg.length > 0 };
+  if (reg.length > 0) return { inWallet: true };
+  const saved = card ? await googlePassSaved(shop, card).catch((e) => { console.error("[google] saved check failed", e); return false; }) : false;
+  return { inWallet: saved };
 }

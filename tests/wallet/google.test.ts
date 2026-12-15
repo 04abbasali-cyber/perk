@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { generateKeyPair, exportPKCS8, jwtVerify } from "jose";
-import { buildLoyaltyClass, buildLoyaltyObject, buildSaveJwt } from "@/lib/wallet/google";
+import { buildLoyaltyClass, buildLoyaltyObject, buildSaveJwt, emailPrompt, lockedRewardMessage } from "@/lib/wallet/google";
 import type { Card, Shop } from "@/lib/db/schema";
 
 const shop = { id: "shop-1", slug: "cafe", name: "Café", brandColor: "#c96a2b", stampsRequired: 10, rewardText: "Free coffee", rewardTiers: [], stampStyle: "check", logoUrl: null } as unknown as Shop;
-const card = { id: "card-1", shortCode: "ABCD2345", stamps: 3, pendingRewards: ["Free coffee"] } as Card;
+const card = { id: "card-1", shortCode: "ABCD2345", stamps: 3, pendingRewards: ["Free coffee"], email: "a@b.c", emailConfirmedAt: new Date(), pendingWelcomeStamps: 0 } as Card;
 
 describe("google wallet builders", () => {
   it("class", () => {
@@ -26,6 +26,19 @@ describe("google wallet builders", () => {
     expect(o.accountName).toBe("Member");
     expect(buildLoyaltyObject(shop, { ...card, firstName: "Ali" }, "ISS", "https://perk.app").accountName).toBe("Ali");
     expect(o.linksModuleData.uris[0].uri).toMatch(/^https:\/\/perk.app\/cafe\/card\/card-1\?k=[\w-]+$/);
+    expect(o.linksModuleData.uris[0].description).toBe("Open my card");
+  });
+  it("asks for an email first in the pass details, and notifies once per locked reward", () => {
+    const guest = { ...card, email: null, emailConfirmedAt: null, pendingRewards: [], pendingWelcomeStamps: 2 } as Card;
+    const g = buildLoyaltyObject(shop, guest, "ISS", "https://perk.app");
+    expect(g.textModulesData[0]).toEqual({ id: "email", header: "2 free stamps waiting", body: "Add your email to collect them." });
+    expect(g.linksModuleData.uris[0].description).toBe("Add my email");
+    expect(lockedRewardMessage(guest)).toBeNull();
+    const locked = { ...guest, pendingRewards: ["Free coffee"] } as Card;
+    expect(emailPrompt(locked)).toEqual({ header: "Unlock your reward", body: "Free coffee is ready. Add your email to redeem it." });
+    expect(lockedRewardMessage(locked)).toMatchObject({ id: "locked-1", header: "Free coffee is ready" });
+    expect(lockedRewardMessage({ ...locked, email: "a@b.c" } as Card)?.body).toMatch(/^Confirm your email/);
+    expect(lockedRewardMessage({ ...locked, email: "a@b.c", emailConfirmedAt: new Date() } as Card)).toBeNull();
   });
   it("save JWT verifies and carries the object", async () => {
     const { publicKey, privateKey } = await generateKeyPair("RS256", { extractable: true });
