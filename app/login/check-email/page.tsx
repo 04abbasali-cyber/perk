@@ -1,4 +1,5 @@
 import { getEnv } from "@/lib/env";
+import { emailSender } from "@/lib/email/send";
 
 export const metadata = { title: "Check your email" };
 
@@ -8,7 +9,8 @@ function senderAddress(from: string): string {
 }
 
 export default function CheckEmailPage() {
-  const sender = senderAddress(getEnv().AUTH_EMAIL_FROM);
+  const env = getEnv();
+  const sender = emailSender(env) === "smtp" && env.SMTP_USER ? env.SMTP_USER : senderAddress(env.AUTH_EMAIL_FROM);
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16">
       <div className="w-full max-w-sm text-center">
