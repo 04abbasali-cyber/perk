@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, type SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { createTestDb, fakeShop } from "../helpers/db";
 import { cards, consents, events, shops, walletRegistrations } from "@/lib/db/schema";
 import { confirmCardEmail, createInstantCard, finishCard, joinCard, mergeDeviceCards, pruneAbandonedCards } from "@/lib/domain/cards";
@@ -69,6 +70,18 @@ describe("scan-to-Wallet cards", () => {
     expect(ids).not.toContain(abandoned.id);
     expect(ids).toContain(fresh.id);
     expect(ids).toContain(kept.id);
+  });
+
+  it("prune sends no Date to the database (the production driver rejects one in raw SQL)", async () => {
+    const params: unknown[] = [];
+    const spy = new Proxy(t.db, {
+      get: (target, key) => key === "execute"
+        ? (q: SQL) => { params.push(...new PgDialect().sqlToQuery(q).params); return target.execute(q); }
+        : Reflect.get(target, key),
+    });
+    await pruneAbandonedCards(spy, shop);
+    expect(params.length).toBeGreaterThan(0);
+    expect(params.some((v) => v instanceof Date)).toBe(false);
   });
 });
 

@@ -262,12 +262,13 @@ export async function markWelcomeNudge(db: DbOrTx, cardId: string, now: Date = n
 
 /** Scan-to-Wallet cards nobody kept: no email, never stamped, not in a wallet, older than a week. `null` = every shop. */
 export async function pruneAbandonedCards(db: DbOrTx, shopId: string | null, now: Date = new Date()): Promise<void> {
-  const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
+  // A string, not a Date: postgres-js can't serialise a Date in a raw sql`` template (pglite can, so tests passed).
+  const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60_000).toISOString();
   const inShop = shopId ? sql`c.shop_id = ${shopId} and` : sql``;
   await db.execute(sql`
     delete from cards c
     where ${inShop} c.email is null and c.last_stamped_at is null and c.stamps = 0
-      and c.google_object_id is null and c.created_at < ${cutoff}
+      and c.google_object_id is null and c.created_at < ${cutoff}::timestamptz
       and not exists (select 1 from wallet_registrations w where w.card_id = c.id)`);
   // Merged duplicates are only kept so their phone can fetch the voided pass; once it's deleted from Wallet, drop them.
   await db.execute(sql`
