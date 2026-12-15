@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import { backupCardEmail, finishCardDetails, openCardHere, sendOpenLink, type BackupState, type FinishState, type OpenLinkState } from "../../actions";
+import { useRouter } from "next/navigation";
+import { backupCardEmail, cardStatus, finishCardDetails, openCardHere, sendOpenLink, type BackupState, type FinishState, type OpenLinkState } from "../../actions";
 import { Select } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -31,19 +32,39 @@ export function OpenHereButton({ slug, cardId, token, label = "Open my card on t
 
 /**
  * Opens the wallet pass once, right after sign-up (?add=apple|google). The URL is cleaned first so a
- * reload or the back button doesn't offer the pass again.
+ * reload or the back button doesn't offer the pass again. When the Wallet sheet closes, the page checks
+ * back a few times: if Wallet folded this card into one already on the phone, it moves to that card;
+ * once the pass is in Wallet, it re-renders so the page says so.
  */
-export function AutoAddToWallet({ href }: { href: string }) {
+export function AutoAddToWallet({ href, slug, cardId }: { href: string; slug: string; cardId: string }) {
   const done = useRef(false);
+  const router = useRouter();
   useEffect(() => {
     if (done.current) return;
     done.current = true;
     const url = new URL(window.location.href);
     url.searchParams.delete("add");
     window.history.replaceState(null, "", url.pathname + url.search);
+
+    let checking = false;
+    const check = async (left: number[]) => {
+      const s = await cardStatus(slug, cardId).catch(() => null);
+      if (s?.movedTo) return window.location.replace(s.movedTo);
+      if (s?.inWallet) return router.refresh();
+      const [next, ...rest] = left;
+      if (next !== undefined) setTimeout(() => void check(rest), next);
+    };
+    const onReturn = () => {
+      if (checking || document.visibilityState !== "visible") return;
+      checking = true;
+      // Wallet registers the pass (and we merge) a moment after Add; give it a few tries.
+      setTimeout(() => void check([2500, 4000, 8000]), 1500);
+    };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
     // Not cleared on unmount: React's dev double-run would otherwise cancel it and the ref stops a retry.
     setTimeout(() => window.location.assign(href), 350);
-  }, [href]);
+  }, [href, slug, cardId, router]);
   return null;
 }
 

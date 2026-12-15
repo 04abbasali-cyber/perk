@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createTestDb, fakeShop } from "../helpers/db";
-import { shops, type Shop } from "@/lib/db/schema";
+import { cards, shops, type Shop } from "@/lib/db/schema";
+import { eq } from "drizzle-orm";
 import { joinCard, createInstantCard } from "@/lib/domain/cards";
 import { consentWording } from "@/lib/domain/consent";
 import { getCard } from "@/lib/db/queries/cards";
@@ -95,6 +96,20 @@ describe("applyGoogleIntent", () => {
     const other = await createInstantCard(t.db, shop.id, wording.terms);
     const taken = await applyGoogleIntent(t.db, shop, { do: "finish", slug: "g", card: other.id }, { email: "fin@gmail.com", firstName: "Fin" }, other.id, wording);
     expect(taken).toMatchObject({ cardId: instant.id, hold: true, notice: "taken" });
+  });
+
+  it("finish: a page from before a merge fills in the card the stamps went to", async () => {
+    const kept = await createInstantCard(t.db, shop.id, wording.terms);
+    const dup = await createInstantCard(t.db, shop.id, wording.terms);
+    await t.db.update(cards).set({ mergedIntoId: kept.id }).where(eq(cards.id, dup.id));
+    const out = await applyGoogleIntent(t.db, shop, { do: "finish", slug: "g", card: dup.id }, { email: "merged@gmail.com", firstName: "Mo" }, dup.id, wording);
+    expect(out).toMatchObject({ cardId: kept.id, hold: true, granted: 2 });
+    expect(await getCard(t.db, shop.id, kept.id)).toMatchObject({ email: "merged@gmail.com", stamps: 2 });
+    expect((await getCard(t.db, shop.id, dup.id))?.email).toBeNull();
+    // Kept card already saved to another address: open it, never overwrite.
+    const again = await applyGoogleIntent(t.db, shop, { do: "finish", slug: "g", card: dup.id }, { email: "else@gmail.com", firstName: "Mo" }, dup.id, wording);
+    expect(again).toMatchObject({ cardId: kept.id, hold: true, granted: 0 });
+    expect((await getCard(t.db, shop.id, kept.id))?.email).toBe("merged@gmail.com");
   });
 
   it("finish: refuses a card this browser doesn't hold", async () => {

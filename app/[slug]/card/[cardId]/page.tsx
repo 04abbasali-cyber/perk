@@ -93,7 +93,7 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
-      {add && !(sp.add === "apple" && inAppleWallet) && <AutoAddToWallet href={add} />}
+      {add && !(sp.add === "apple" && inAppleWallet) && <AutoAddToWallet href={add} slug={slug} cardId={card.id} />}
       <ShopHeader shop={pub} subtitle="Your stamp card" />
       {urgent && notices}
       {urgent && emailSection}

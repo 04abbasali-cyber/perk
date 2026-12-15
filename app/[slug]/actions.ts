@@ -10,6 +10,8 @@ import { scheduleWalletUpdate } from "@/lib/wallet";
 import { consentWording } from "@/lib/domain/consent";
 import { maskEmail, parseJoinForm, type JoinFieldErrors } from "@/lib/validation/join";
 import { holdsCard, readCardCookie, setCardCookie } from "@/lib/cookies/card-cookie";
+import { walletRegistrations } from "@/lib/db/schema";
+import { eq } from "drizzle-orm";
 import { signOpenToken, verifyOpenToken, OPEN_LINK_TTL_MS } from "@/lib/security/card-tokens";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { EmailNotConfigured, sendCardLinkEmail } from "@/lib/email/send";
@@ -244,6 +246,15 @@ export async function finishCardDetails(slug: string, cardId: string, _prev: Fin
   const shop = await getShopBySlug(db, slug);
   if (!shop) return { error: "Shop not found." };
   if (!(await holdsCard(shop.id, cardId))) return { error: "Open this card on the phone that has it." };
+  // This page may predate a merge (a second card on the same phone, folded in when it hit Wallet): save
+  // the details on the card the stamps went to, and hand this browser that card.
+  const target = await resolveCard(db, shop.id, cardId);
+  if (!target) return { error: "Card not found." };
+  if (target.id !== cardId) {
+    await setCardCookie(shop.id, target.id);
+    if (target.email) return { error: "Your card is already saved to an email. Refresh this page to see it." };
+    cardId = target.id;
+  }
   const blank = (k: string) => { const v = String(formData.get(k) ?? ""); return v === "" ? undefined : v; };
   const parsed = finishSchema.safeParse({ firstName: formData.get("firstName") ?? "", email: formData.get("email") ?? "", birthMonth: blank("birthMonth"), birthDay: blank("birthDay") });
   if (!parsed.success) {
@@ -281,4 +292,16 @@ export async function finishCardDetails(slug: string, cardId: string, _prev: Fin
   }
   track("card_details_added", { marketing_opt_in: formData.get("marketing") === "on" }, { shopSlug: slug });
   return { sentTo: maskEmail(f.email) };
+}
+
+export type CardStatus = { movedTo?: string; inWallet: boolean };
+
+/** Polled by the card page after the Wallet sheet closes: was this card merged, or did it reach Wallet? */
+export async function cardStatus(slug: string, cardId: string): Promise<CardStatus> {
+  const shop = await getShopBySlug(db, slug);
+  if (!shop || !(await holdsCard(shop.id, cardId))) return { inWallet: false };
+  const card = await getCard(db, shop.id, cardId);
+  if (card?.mergedIntoId) return { movedTo: `/${slug}/card/${cardId}/follow`, inWallet: true };
+  const reg = await db.select({ id: walletRegistrations.cardId }).from(walletRegistrations).where(eq(walletRegistrations.cardId, cardId)).limit(1);
+  return { inWallet: reg.length > 0 };
 }

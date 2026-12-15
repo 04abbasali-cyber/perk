@@ -58,7 +58,10 @@ export async function applyGoogleIntent(
   }
 
   if (intent.do === "finish") {
-    if (!held || held.id !== intent.card) return { cardId: intent.card ?? "", hold: false, granted: 0, notice: "lost" };
+    // The page may predate a merge: the cookie's card and the page's card both resolve to the card kept.
+    const target = intent.card ? await resolveCard(db, shop.id, intent.card) : null;
+    if (!held || !target || held.id !== target.id) return { cardId: intent.card ?? "", hold: false, granted: 0, notice: "lost" };
+    if (held.email) return held.email === profile.email ? confirm(held.id, true) : { cardId: held.id, hold: true, granted: 0 };
     return finish(held);
   }
 
