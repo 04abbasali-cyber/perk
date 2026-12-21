@@ -23,6 +23,7 @@ export default function PrivacyPage() {
         <p>When you sign up for a café&rsquo;s card, we collect:</p>
         <ul>
           <li><strong>Your first name and email address.</strong> Your name lets staff greet you and shows on your card; your email lets you get your card back if you lose your phone.</li>
+          <li><strong>Your mobile number, if you add it.</strong> We text you a one-time code to confirm it&rsquo;s yours. It unlocks rewards, gets your card back on a new phone, and lets staff find your card at the counter. We never send marketing texts, and the café can&rsquo;t text you through {PRODUCT_NAME}.</li>
           <li><strong>Your birthday (month and day only), if you choose to give it.</strong> We never ask for the year.</li>
           <li><strong>Your consent choices:</strong> that you accepted the card terms and whether you ticked &ldquo;send me offers by email&rdquo;, with the exact wording shown and the date and time.</li>
           <li><strong>Your card activity:</strong> a card code (for example <code>ABCD-2345</code>), each stamp, reward and redemption, when it happened, and whether it was added by staff, the owner or the system.</li>
@@ -44,6 +45,7 @@ export default function PrivacyPage() {
           <li>To create, update and restore stamp cards and wallet passes.</li>
           <li>To let a café&rsquo;s staff stamp cards and redeem rewards, and to let its owner see its own customers and visits.</li>
           <li>To send the emails you ask for, such as your card link or a sign-in link.</li>
+          <li>To text you the one-time code that confirms your number or opens your card on a new phone. These are the only texts we send.</li>
           <li>To prevent abuse, such as repeated sign-ups or duplicate stamps.</li>
           <li>To keep the service secure, reliable and working.</li>
         </ul>
@@ -56,7 +58,7 @@ export default function PrivacyPage() {
 
       <Section title="6. Who can see your information">
         <ul>
-          <li><strong>The café that issued your card</strong> can see your first name, email, birthday (if given), visits, rewards and offers choice. It can download its customer list.</li>
+          <li><strong>The café that issued your card</strong> can see your first name, email, the last four digits of your number, birthday (if given), visits, rewards and offers choice. It can download its customer list.</li>
           <li><strong>Other cafés cannot.</strong> Each café&rsquo;s customer list is kept separate and is never shared with or combined with another café&rsquo;s.</li>
           <li><strong>We do not sell personal information</strong> and do not use it for advertising.</li>
         </ul>
@@ -65,6 +67,7 @@ export default function PrivacyPage() {
           <li><strong>Database and file storage</strong> (Supabase), with data stored in Canada.</li>
           <li><strong>Web hosting</strong> (Vercel), which processes requests in the United States.</li>
           <li><strong>Email delivery</strong> (Resend), in the United States.</li>
+          <li><strong>Text-message codes</strong> (Twilio), in the United States, which receives your number to send the code.</li>
           <li><strong>Apple and Google</strong>, when you add a card to Apple Wallet or Google Wallet. The pass content passes through their systems under their own privacy policies.</li>
         </ul>
         <p>Information handled outside Canada may be accessible to courts, law enforcement and national security authorities of that country under its laws.</p>

@@ -5,7 +5,11 @@ import { headers } from "next/headers";
 import { db } from "@/lib/db/client";
 import { getShopBySlug, publicShop } from "@/lib/db/queries/shops";
 import { getCard, resolveCard, setCardEmail } from "@/lib/db/queries/cards";
-import { confirmCardEmail, finishCard, joinCard } from "@/lib/domain/cards";
+import { confirmCardEmail, confirmCardPhone, finishCard, foldGuestInto, joinCard, resetCard, stampCard } from "@/lib/domain/cards";
+import { isGuestCard } from "@/lib/domain/identity";
+import { checkCode, sendCode, smsTestMode, SmsNotConfigured, SmsRefused } from "@/lib/sms/verify";
+import { formatPhone, maskPhone, parseCode, parsePhone } from "@/lib/validation/phone";
+import { DEMO_SHOP_SLUG } from "@/lib/site";
 import { scheduleWalletUpdate } from "@/lib/wallet";
 import { consentWording } from "@/lib/domain/consent";
 import { maskEmail, parseJoinForm, type JoinFieldErrors } from "@/lib/validation/join";
@@ -307,4 +311,169 @@ export async function cardStatus(slug: string, cardId: string): Promise<CardStat
   if (reg.length > 0) return { inWallet: true };
   const saved = card ? await googlePassSaved(shop, card).catch((e) => { console.error("[google] saved check failed", e); return false; }) : false;
   return { inWallet: saved };
+}
+
+export type DemoState = { stamps?: number; reward?: string | null; error?: string };
+
+/**
+ * The landing-page demo café only: the visitor plays barista on their own card, so they can watch the
+ * stamp (and later the reward) land on their lock screen. Refused for every real shop.
+ */
+export async function demoStamp(slug: string, cardId: string): Promise<DemoState> {
+  if (!DEMO_SHOP_SLUG || slug !== DEMO_SHOP_SLUG) return { error: "Not available here." };
+  const shop = await getShopBySlug(db, slug);
+  if (!shop || !(await holdsCard(shop.id, cardId))) return { error: "Open this card on the phone that has it." };
+  const rl = await checkRateLimit(db, `demo:${await clientIp()}`, 60, 60 * 60_000);
+  if (!rl.allowed) return { error: "That's a lot of coffee. Try again in a bit." };
+  const r = await stampCard(db, shop.id, cardId, { source: "barista_scan", actor: "Demo" });
+  if (r.duplicate) return { error: "One stamp at a time. Give it a few seconds." };
+  scheduleWalletUpdate(shop, r.card);
+  return { stamps: r.card.stamps, reward: r.rewardsEarned?.[0] ?? null };
+}
+
+/** Demo café only: empty the card so the visitor can run the story again. */
+export async function demoReset(slug: string, cardId: string): Promise<DemoState> {
+  if (!DEMO_SHOP_SLUG || slug !== DEMO_SHOP_SLUG) return { error: "Not available here." };
+  const shop = await getShopBySlug(db, slug);
+  if (!shop || !(await holdsCard(shop.id, cardId))) return { error: "Open this card on the phone that has it." };
+  const r = await resetCard(db, shop.id, cardId, { source: "system", actor: "Demo" });
+  scheduleWalletUpdate(shop, r.card);
+  return { stamps: 0, reward: null };
+}
+
+export type PhoneState = {
+  /** A code is on its way to `display`. */
+  step?: "code";
+  /** E.164, echoed back so the code form can send it with the code (card page only, never to a stranger). */
+  phone?: string;
+  /** How to show the number: in full to the card's holder, masked on the locked page. */
+  display?: string;
+  error?: string;
+  /** Texts aren't really sent (no Twilio yet): the code is in the server log. */
+  testMode?: boolean;
+};
+
+/** Texting costs money and attracts fraud, so every send is capped per card, network, number and shop. */
+async function smsSendAllowed(shopId: string, cardId: string, phone: string): Promise<string | null> {
+  const ip = await clientIp();
+  const checks: [string, number, number][] = [
+    [`sms_send:card:${cardId}`, 5, 60 * 60_000],
+    [`sms_send:ip:${ip}`, 10, 60 * 60_000],
+    [`sms_send:phone:${phone}`, 5, 24 * 60 * 60_000],
+    [`sms_send:shop:${shopId}`, 300, 24 * 60 * 60_000],
+  ];
+  for (const [key, limit, windowMs] of checks) {
+    if (!(await checkRateLimit(db, key, limit, windowMs)).allowed) return "We've sent a few codes already. Try again in a bit.";
+  }
+  return null;
+}
+
+async function textCode(phone: string): Promise<string | null> {
+  try {
+    await sendCode(phone);
+    return null;
+  } catch (e) {
+    if (e instanceof SmsRefused) return e.message;
+    if (e instanceof SmsNotConfigured) return "Texting isn't switched on yet. Add your email instead.";
+    console.error("[sms] send failed", e);
+    return "Couldn't send the text. Try again in a minute.";
+  }
+}
+
+async function codeMatches(phone: string, code: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    return { ok: await checkCode(phone, code) };
+  } catch (e) {
+    if (e instanceof SmsRefused) return { ok: false, error: e.message };
+    console.error("[sms] check failed", e);
+    return { ok: false, error: "Couldn't check the code. Try again in a minute." };
+  }
+}
+
+/** The card this browser holds, following a merge (the page may predate one). Null if it holds none. */
+async function heldCard(shopId: string, cardId: string) {
+  if (!(await holdsCard(shopId, cardId))) return null;
+  const target = await resolveCard(db, shopId, cardId);
+  if (target && target.id !== cardId) await setCardCookie(shopId, target.id);
+  return target;
+}
+
+/** Card page: text a code to the number they typed. */
+export async function sendPhoneCode(slug: string, cardId: string, _prev: PhoneState, formData: FormData): Promise<PhoneState> {
+  const shop = await getShopBySlug(db, slug);
+  if (!shop) return { error: "Shop not found." };
+  const card = await heldCard(shop.id, cardId);
+  if (!card) return { error: "Open this card on the phone that has it." };
+  const phone = parsePhone(String(formData.get("phone") ?? ""));
+  if (!phone) return { error: "Enter a Canadian or US mobile number, like (613) 555-0142." };
+  const limited = await smsSendAllowed(shop.id, card.id, phone);
+  if (limited) return { error: limited };
+  const failed = await textCode(phone);
+  if (failed) return { error: failed };
+  track("card_phone_code_sent", {}, { shopSlug: slug });
+  return { step: "code", phone, display: formatPhone(phone), testMode: smsTestMode() };
+}
+
+/** Card page: check the texted code, save the number and hand over the stamps held for it. */
+export async function confirmPhoneCode(slug: string, cardId: string, _prev: PhoneState, formData: FormData): Promise<PhoneState> {
+  const shop = await getShopBySlug(db, slug);
+  if (!shop) return { error: "Shop not found." };
+  const card = await heldCard(shop.id, cardId);
+  if (!card) return { error: "Open this card on the phone that has it." };
+  const phone = parsePhone(String(formData.get("phone") ?? ""));
+  if (!phone) return { error: "Enter your number again." };
+  const again = { step: "code" as const, phone, display: formatPhone(phone) };
+  const code = parseCode(String(formData.get("code") ?? ""));
+  if (!code) return { ...again, error: "Enter the 6-digit code from the text." };
+  if (!(await checkRateLimit(db, `sms_check:${card.id}`, 10, 60 * 60_000)).allowed) return { ...again, error: "Too many tries. Ask for a new code in a bit." };
+  const m = await codeMatches(phone, code);
+  if (!m.ok) return { ...again, error: m.error ?? "That code isn't right. Check the text and try again." };
+
+  const r = await confirmCardPhone(db, shop.id, card.id, phone);
+  if (r.status === "phone_taken") {
+    // They proved the number, so the card it's on is theirs. A fresh guest card folds into it.
+    if (!isGuestCard(card)) return { ...again, error: "That number is already on another card here. Ask at the counter if it's yours." };
+    const folded = await foldGuestInto(db, shop.id, card.id, r.other.id);
+    if (folded) {
+      scheduleWalletUpdate(shop, folded.keeper);
+      scheduleWalletUpdate(shop, folded.gone);
+    }
+    await setCardCookie(shop.id, r.other.id);
+    track("card_phone_existing", {}, { shopSlug: slug });
+    redirect(`/${slug}/card/${r.other.id}?welcome=back`);
+  }
+  scheduleWalletUpdate(shop, r.card);
+  track("card_phone_confirmed", { welcome_granted: r.granted }, { shopSlug: slug });
+  redirect(`/${slug}/card/${r.card.id}?welcome=${r.granted > 0 ? "phone" : "phone0"}`);
+}
+
+/** Locked card page: text a code to the card's own number (shown masked). */
+export async function sendOpenCode(slug: string, cardId: string): Promise<PhoneState> {
+  const shop = await getShopBySlug(db, slug);
+  if (!shop) return { error: "Shop not found." };
+  const card = await getCard(db, shop.id, cardId);
+  if (!card?.phone) return { error: "This card has no number saved." };
+  const limited = await smsSendAllowed(shop.id, card.id, card.phone);
+  if (limited) return { error: limited };
+  const failed = await textCode(card.phone);
+  if (failed) return { error: failed };
+  track("card_open_code_sent", {}, { shopSlug: slug });
+  return { step: "code", display: maskPhone(card.phone), testMode: smsTestMode() };
+}
+
+/** Locked card page: the right code moves the card to this phone, like the emailed link does. */
+export async function openWithCode(slug: string, cardId: string, prev: PhoneState, formData: FormData): Promise<PhoneState> {
+  const shop = await getShopBySlug(db, slug);
+  if (!shop) return { error: "Shop not found." };
+  const card = await getCard(db, shop.id, cardId);
+  if (!card?.phone) return { error: "This card has no number saved." };
+  const again = { step: "code" as const, display: prev.display ?? maskPhone(card.phone) };
+  const code = parseCode(String(formData.get("code") ?? ""));
+  if (!code) return { ...again, error: "Enter the 6-digit code from the text." };
+  if (!(await checkRateLimit(db, `sms_check:${card.id}`, 10, 60 * 60_000)).allowed) return { ...again, error: "Too many tries. Ask for a new code in a bit." };
+  const m = await codeMatches(card.phone, code);
+  if (!m.ok) return { ...again, error: m.error ?? "That code isn't right. Check the text and try again." };
+  await setCardCookie(shop.id, card.id);
+  track("card_opened_by_code", {}, { shopSlug: slug });
+  redirect(`/${slug}/card/${card.id}`);
 }

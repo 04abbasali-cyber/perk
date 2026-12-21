@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { DEMO_SHOP_SLUG } from "@/lib/site";
+import { smsEnabled } from "@/lib/sms/verify";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/client";
@@ -38,6 +40,7 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
   const existing = cookieCard ? await resolveCard(db, shop.id, cookieCard) : null;
   // New visitors see the head start they'll get; returning ones see their real count.
   const stamps = existing?.stamps ?? Math.min(shop.welcomeStamps, shop.stampsRequired - 1);
+  const phones = smsEnabled() && slug !== DEMO_SHOP_SLUG;
 
   const onApple = issueApple.bind(null, slug, then, token);
   const onGoogle = issueGoogle.bind(null, slug, then, token);
@@ -99,7 +102,7 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
           <div className="flex flex-col gap-2.5">
             <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Get your card</h1>
             <p className="text-[15px] leading-[1.55] text-ink-soft [text-wrap:pretty]">
-              It lives in your phone&rsquo;s wallet and updates every time you get a stamp. No app needed.{shop.welcomeStamps > 0 ? ` Add your email afterwards for ${shop.welcomeStamps} free stamps.` : ""}
+              It lives in your phone&rsquo;s wallet and updates every time you get a stamp. No app needed.{shop.welcomeStamps > 0 ? (phones ? ` Add your number and email afterwards for ${shop.welcomeStamps} free ${shop.welcomeStamps === 1 ? "stamp" : "stamps"}.` : ` Add your email afterwards for ${shop.welcomeStamps} free ${shop.welcomeStamps === 1 ? "stamp" : "stamps"}.`) : ""}
             </p>
           </div>
           {instant ? (

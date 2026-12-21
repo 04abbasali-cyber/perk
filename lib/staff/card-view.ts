@@ -1,5 +1,6 @@
 import type { Card, RewardTier, Shop } from "@/lib/db/schema";
 import { bonusStampPositions, rewardTiers } from "@/lib/domain/tiers";
+import { canRedeem } from "@/lib/domain/identity";
 
 export type CardView = {
   id: string;
@@ -17,6 +18,10 @@ export type CardView = {
   rewardsAvailable: number;
   /** "none" = no email yet, "unconfirmed" = link not tapped yet. Rewards redeem only when "confirmed". */
   email: "none" | "unconfirmed" | "confirmed";
+  /** A confirmed number is saved on the card. */
+  hasPhone: boolean;
+  /** Confirmed number or confirmed email: rewards can be redeemed. */
+  verified: boolean;
   lastStampedAt: string | null;
   duplicate?: boolean;
   rewardEarned?: boolean;
@@ -38,6 +43,8 @@ export function toCardView(shop: Pick<Shop, "stampsRequired" | "rewardText" | "r
     pendingRewards: card.pendingRewards,
     rewardsAvailable: card.pendingRewards.length,
     email: !card.email ? "none" : card.emailConfirmedAt ? "confirmed" : "unconfirmed",
+    hasPhone: !!card.phone,
+    verified: canRedeem(card),
     lastStampedAt: card.lastStampedAt ? card.lastStampedAt.toISOString() : null,
     ...extra,
   };

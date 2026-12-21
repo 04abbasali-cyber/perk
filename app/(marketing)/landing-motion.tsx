@@ -51,12 +51,14 @@ export function LandingMotion() {
           .from(heroCard, { y: 160, rotation: -14, autoAlpha: 0, duration: 1.3 }, 0.45)
           .add(stampIn(heroStamps[0], -18), 1.25)
           .add(stampIn(heroStamps[1], 12), 1.45)
-          .from(q("[data-hero-chip]"), { scale: 0.6, autoAlpha: 0, duration: 0.6, ease: "back.out(2)", stagger: 0.15 }, 1.5);
+          .from(q("[data-hero-chip]"), { scale: 0.6, autoAlpha: 0, duration: 0.6, ease: "back.out(2)", stagger: 0.15 }, 1.5)
+          .from(one("[data-hero-stamp]"), { y: 16, autoAlpha: 0, duration: 0.7 }, 1.7);
 
         // Hero depth: as you leave, the card straightens and comes forward, the headline drifts back.
         gsap.timeline({ scrollTrigger: { trigger: "[data-hero]", start: "top top", end: "bottom top", scrub: true } })
           .to("[data-hero-title]", { y: -90, ease: "none" }, 0)
           .to(heroCard, { y: -40, rotation: 4, scale: 1.08, ease: "none" }, 0)
+          .to(one("[data-hero-stamp]"), { y: -70, ease: "none" }, 0)
           .to(q("[data-hero-chip]"), { y: (i) => (i ? -140 : -200), ease: "none" }, 0);
 
         /* ── Gone: the tally slash crosses each line out as it passes the middle of the screen. ── */
@@ -110,7 +112,7 @@ export function LandingMotion() {
           const tl = gsap.timeline({
             defaults: { ease: "power2.out" },
             scrollTrigger: {
-              trigger: story, start: "top top", end: () => "+=" + window.innerHeight * (wide ? 3.6 : 3), pin: true, scrub: 0.6, anticipatePin: 1, invalidateOnRefresh: true,
+              trigger: story, start: "top top", end: () => "+=" + window.innerHeight * (wide ? 2.8 : 2.4), pin: true, scrub: 0.6, anticipatePin: 1, invalidateOnRefresh: true,
             },
             onUpdate: () => sync(),
           });
@@ -127,17 +129,18 @@ export function LandingMotion() {
             .to(poster, { autoAlpha: wide ? 0.25 : 0, scale: 0.82, duration: 0.8 }, "wallet")
             .add(stampIn(stamps[0], -16), "wallet+=0.7")
             .add(stampIn(stamps[1], 12), "wallet+=0.95")
-            .to({}, { duration: 0.6 })
+            .to({}, { duration: 0.3 })
             .addLabel("stamp")
             .to(staff, { x: 0, y: 0, autoAlpha: 1, rotation: -3, duration: 0.8, ease: "back.out(1.3)" }, "stamp");
 
+          // Seven stamps in quick succession: the regular's month, not seven separate scrolls.
           for (let i = 2; i < 9; i++) {
-            const at = `stamp+=${0.8 + (i - 2) * 0.42}`;
+            const at = `stamp+=${0.5 + (i - 2) * 0.16}`;
             tl.to(staffBtn, { scale: 0.92, duration: 0.1, yoyo: true, repeat: 1, ease: "power1.inOut" }, at)
               .add(stampIn(stamps[i], (i % 2 ? 1 : -1) * 14), `${at}+=0.12`);
           }
 
-          tl.to({}, { duration: 0.3 })
+          tl.to({}, { duration: 0.2 })
             .addLabel("reward")
             .to(staffBtn, { scale: 0.92, duration: 0.1, yoyo: true, repeat: 1 }, "reward")
             .add(stampIn(stamps[9], -10), "reward+=0.12")

@@ -5,6 +5,9 @@ import { WalletCard, FakeQr, CupGlyph } from "./wallet-card";
 import { LandingMotion } from "./landing-motion";
 import { CardStyles } from "./card-styles";
 import { WalkBy } from "./walk-by";
+import { TryDemo } from "./try-demo";
+import { HeroCard } from "./hero-card";
+import { DEMO_SHOP_SLUG } from "@/lib/site";
 import "./marketing.css";
 
 
@@ -28,6 +31,7 @@ export default function MarketingPage() {
           </Link>
           <nav className="pl-nav-links" aria-label="Main">
             <a href="#how">How it works</a>
+            {DEMO_SHOP_SLUG && <a href="#try">Try it</a>}
             <a href="#dashboard">Dashboard</a>
             <a href="#pricing">Pricing</a>
             <a href="#faq">FAQ</a>
@@ -62,13 +66,13 @@ export default function MarketingPage() {
           </p>
           <div className="pl-ctas" data-hero-fade>
             <Link href="/start" className="pl-btn">Design your card, free</Link>
-            <a href="#how" className="pl-btn pl-btn--ghost">See how it works</a>
+            {DEMO_SHOP_SLUG
+              ? <a href="#try" className="pl-btn pl-btn--ghost">Get a real card on your phone</a>
+              : <a href="#how" className="pl-btn pl-btn--ghost">See how it works</a>}
           </div>
 
           <div className="pl-hero-stage" data-hero-stage>
-            <div className="pl-hero-card" data-hero-card>
-              <WalletCard stamps={2} id="hero" />
-            </div>
+            <HeroCard />
             <p className="pl-chip pl-chip--a" data-hero-chip>
               <span className="pl-chip-dot" aria-hidden /> +2 stamps on us
             </p>
@@ -181,6 +185,8 @@ export default function MarketingPage() {
             </div>
           </div>
         </section>
+
+        <TryDemo />
 
         {/* ── Dashboard ── */}
         <section className="pl-section pl-dash-section" id="dashboard" aria-labelledby="dash-title">

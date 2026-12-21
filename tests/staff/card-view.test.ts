@@ -17,6 +17,8 @@ describe("toCardView", () => {
       pendingRewards: ["Free coffee"],
       rewardsAvailable: 1,
       email: "none",
+      hasPhone: false,
+      verified: false,
       lastStampedAt: "2026-01-01T00:00:00.000Z",
       duplicate: true,
     });

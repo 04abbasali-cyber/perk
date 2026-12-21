@@ -114,9 +114,28 @@
 .pl-chip--b { right: -22%; top: 48%; rotate: 4deg; }
 .pl-chip-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--brick); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brick) 20%, transparent); }
 .pl-chip-icon { width: 18px; height: 18px; color: var(--green); }
+.pl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* The hero card stamps for real: each press lands one, the tenth flips it to the free drink. */
+.pl-hero-stamp { position: absolute; z-index: 3; left: calc(100% + 14px); top: 19%; display: grid; justify-items: start; gap: 8px; rotate: 3deg; }
+.pl-hero-stamp-note { padding-left: 6px; }
+.pl-hero-stamp-btn { height: 46px; padding: 0 20px; box-shadow: 0 16px 30px -14px rgba(23, 59, 44, 0.6); }
+.pl-hero-stamp:not([data-pressed]) .pl-hero-stamp-btn { animation: pl-hero-nudge 1.8s ease-out 2.4s infinite; }
+@keyframes pl-hero-nudge { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brick) 50%, transparent), 0 16px 30px -14px rgba(23, 59, 44, 0.6); } 70%, 100% { box-shadow: 0 0 0 14px transparent, 0 16px 30px -14px rgba(23, 59, 44, 0.6); } }
+.pl-hero-stamp-note { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
+.pl-hero-card .pl-card-inner { transition: transform 0.9s var(--spring); }
+.pl-hero-card[data-done] .pl-card-inner { transform: rotateY(180deg); }
+.pl-hero-card .pl-ink[data-fresh] { animation: pl-stamp-land 0.45s var(--spring) both; }
+@keyframes pl-stamp-land { from { transform: scale(2.2); opacity: 0; } 35% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .pl-hero-card .pl-card-inner { transition: none; }
+  .pl-hero-card .pl-ink[data-fresh] { animation: none; }
+  .pl-hero-stamp .pl-hero-stamp-btn { animation: none; }
+}
 @media (max-width: 640px) {
   .pl-chip--a { left: -6%; top: -18px; }
-  .pl-chip--b { right: -6%; top: auto; bottom: 40px; }
+  .pl-chip--b { right: -6%; top: auto; bottom: 150px; }
+  .pl-hero-stamp { position: relative; left: auto; top: auto; rotate: none; margin-top: 28px; justify-items: center; }
+  .pl-hero-stamp-note { padding-left: 0; }
 }
 
 /* ── The café's wallet card (container-sized, works at any width) ── */
@@ -503,3 +522,39 @@
   .pl-notify-facts { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .pl-walk-ping { animation: none; opacity: 0; } }
+/* ── Try it: a real demo card from a stand with a live QR ── */
+.pl-try-head { margin-bottom: 40px; }
+.pl-try-kicker { margin: 0 0 14px; font-size: 15px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brick); }
+.pl-try-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 48px; align-items: center;
+  padding: clamp(28px, 4vw, 56px); border-radius: 32px; background: var(--paper-2);
+}
+.pl-try-welcome { margin: 0; font-size: clamp(28px, 3vw, 40px); line-height: 1.05; color: var(--green); }
+.pl-try-intro { margin: 12px 0 0; max-width: 28em; color: var(--ink-soft); }
+.pl-try-stand {
+  display: flex; align-items: center; gap: 22px; width: fit-content; max-width: 100%;
+  padding: 18px 26px 18px 18px; border-radius: 22px; background: #fff; rotate: 1.5deg;
+  box-shadow: 0 0 0 1px var(--line), 0 30px 60px -40px rgba(23, 59, 44, 0.5);
+}
+.pl-try-qr { flex: none; padding: 10px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
+.pl-try-stand-copy { max-width: 14em; }
+.pl-try-chip { display: inline-block; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--brick) 12%, #fff); color: var(--brick); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.pl-try-stand-title { margin: 10px 0 0; font-family: var(--display); font-size: 22px; line-height: 1.1; letter-spacing: -0.02em; color: var(--green); }
+.pl-try-stand-hint { margin: 8px 0 0; font-size: 15px; color: var(--ink-soft); }
+.pl-try-stand-fine { margin: 6px 0 0; font-size: 13px; color: var(--ink-muted); }
+.pl-try-mobile { display: none; }
+.pl-try-note { margin: 14px 0 0; font-size: 14px; color: var(--ink-soft); }
+
+.pl-try-strip { list-style: none; counter-reset: try; margin: 0; padding: 22px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.pl-try-strip li { counter-increment: try; display: flex; align-items: center; gap: 12px; font-weight: 600; color: var(--green); }
+.pl-try-strip li::before { content: counter(try); flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: var(--paper); font-family: var(--display); font-size: 15px; }
+.pl-try-mob { display: none; }
+
+@media (max-width: 860px) {
+  .pl-try-grid { grid-template-columns: 1fr; gap: 0; padding: 28px 20px; border-radius: 24px; }
+  .pl-try-stand { display: none; }
+  .pl-try-mobile { display: block; margin-top: 24px; }
+  .pl-try-strip { grid-template-columns: 1fr; gap: 12px; }
+  .pl-try-desk { display: none; }
+  .pl-try-mob { display: inline; }
+}

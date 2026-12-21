@@ -49,8 +49,8 @@ describe("reward-ready nudge", () => {
     const card = await createInstantCard(t.db, shop.id, "terms", at(0));
     let last;
     for (let i = 0; i < 3; i++) last = await stampCard(t.db, shop.id, card.id, barista, at(100 + i * 60));
-    expect(latestLine(shop, last!.card)).toBe("Free coffee is ready. Add your email to redeem it.");
-    expect(latestLine(shop, { ...last!.card, email: "sam@example.com" })).toBe("Free coffee is ready. Confirm your email to redeem it.");
+    expect(latestLine(shop, last!.card)).toBe("Free coffee is ready. Add your number to redeem it.");
+    expect(latestLine(shop, { ...last!.card, email: "sam@example.com" })).toBe("Free coffee is ready. Add your number or confirm your email to redeem it.");
     await confirmTestEmail(t.db, card.id);
     expect(latestLine(shop, { ...last!.card, email: "sam@example.com", emailConfirmedAt: at(500) })).toBe("Reward ready: Free coffee. Claim it at the counter.");
   });

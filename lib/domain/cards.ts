@@ -3,6 +3,7 @@ import type { Db, DbOrTx, Tx } from "@/lib/db/client";
 import { cards, consents, events, shops, walletRegistrations, type Card, type Event, type EventSource, type NewCard, type NewEvent, type Shop } from "@/lib/db/schema";
 import { CardNotFound, CooldownActive, EmailRequired, NoRewardAvailable, NothingToUndo, RecentlyStamped, ShopNotFound } from "./errors";
 import { applyStamp } from "./tiers";
+import { canRedeem, isGuestCard, phoneShare } from "./identity";
 import { generateShortCode, looksLikeShortCode, normalizeShortCode } from "@/lib/security/short-code";
 import { randomToken } from "@/lib/security/random";
 
@@ -100,13 +101,17 @@ async function findByEmail(db: DbOrTx, shopId: string, email: string): Promise<C
 
 /**
  * Scan-to-Wallet: a card with no name or email. The shop's welcome stamps wait on the card until the
- * owner confirms an email (confirmCardEmail), so a private tab can't farm free stamps.
+ * owner proves who they are, so a private tab can't farm free stamps. With `phones` on they're split:
+ * some for a texted-and-confirmed number (confirmCardPhone), the rest for a confirmed email
+ * (confirmCardEmail). Without it, all of them wait on the email.
  */
-export async function createInstantCard(db: Db, shopId: string, termsWording: string, now: Date = new Date()): Promise<Card> {
+export async function createInstantCard(db: Db, shopId: string, termsWording: string, now: Date = new Date(), opts: { phones?: boolean } = {}): Promise<Card> {
   return db.transaction(async (tx) => {
     const [shop] = await tx.select().from(shops).where(eq(shops.id, shopId));
     if (!shop) throw new ShopNotFound();
-    const card = await insertCardWithCode(tx, { shopId, pendingWelcomeStamps: Math.max(0, shop.welcomeStamps), createdAt: now, updatedAt: now });
+    const welcome = Math.max(0, shop.welcomeStamps);
+    const forPhone = opts.phones ? phoneShare(welcome) : 0;
+    const card = await insertCardWithCode(tx, { shopId, pendingPhoneStamps: forPhone, pendingWelcomeStamps: welcome - forPhone, createdAt: now, updatedAt: now });
     await appendEvents(tx, [{ shopId, cardId: card.id, type: "card_created", delta: 0, source: "system", createdAt: now }]);
     await tx.insert(consents).values({ shopId, cardId: card.id, kind: "terms", granted: true, wording: termsWording, createdAt: now });
     return card;
@@ -175,11 +180,117 @@ export async function confirmCardEmail(db: Db, shopId: string, cardId: string, n
   });
 }
 
+export type PhoneResult =
+  | ({ status: "saved"; granted: number } & MutationResult)
+  /** Another card here already has this number. Nothing changed. */
+  | { status: "phone_taken"; other: Card };
+
+/**
+ * The owner typed back the code texted to `phone` (E.164): save the number as confirmed and hand over the
+ * welcome stamps held for it. Re-confirming the same number changes nothing; a new number replaces the old.
+ */
+export async function confirmCardPhone(db: Db, shopId: string, cardId: string, phone: string, now: Date = new Date()): Promise<PhoneResult> {
+  const [taken] = await db.select().from(cards).where(and(eq(cards.shopId, shopId), eq(cards.phone, phone)));
+  if (taken && taken.id !== cardId) return { status: "phone_taken", other: taken };
+  try {
+    return await db.transaction(async (tx) => {
+      const { card, shop } = await lockCard(tx, shopId, cardId);
+      const granted = card.pendingPhoneStamps;
+      let state = { stamps: card.stamps, pendingRewards: card.pendingRewards };
+      const earned: string[] = [];
+      for (let i = 0; i < granted; i++) {
+        const step = applyStamp(state, shop);
+        if (step.earned) earned.push(step.earned);
+        state = { stamps: step.stamps, pendingRewards: step.pendingRewards };
+      }
+      const [updated] = await tx
+        .update(cards)
+        .set({
+          phone,
+          phoneConfirmedAt: card.phone === phone ? card.phoneConfirmedAt ?? now : now,
+          pendingPhoneStamps: 0,
+          stamps: state.stamps,
+          pendingRewards: state.pendingRewards,
+          updatedAt: now,
+        })
+        .where(eq(cards.id, card.id))
+        .returning();
+      const pending: NewEvent[] = [];
+      if (granted > 0) pending.push({ shopId, cardId: card.id, type: "adjust", delta: granted, source: "system", note: "Welcome bonus (phone)", createdAt: now });
+      for (const label of earned) pending.push(rewardEvent(shopId, card.id, { source: "system" }, label, now));
+      const evs = await appendEvents(tx, pending);
+      return { status: "saved" as const, card: updated, events: evs, granted, rewardEarned: earned.length > 0, rewardsEarned: earned };
+    });
+  } catch (e) {
+    if (isUniqueViolation(e)) {
+      const [winner] = await db.select().from(cards).where(and(eq(cards.shopId, shopId), eq(cards.phone, phone)));
+      if (winner && winner.id !== cardId) return { status: "phone_taken", other: winner };
+    }
+    throw e;
+  }
+}
+
+/**
+ * Moves a guest card's stamps, banked rewards and waiting welcome stamps onto `keeper` (both locked by the
+ * caller's transaction) and voids the guest. Null when the guest was already merged or has been claimed.
+ */
+async function foldGuest(tx: Tx, shop: Shop, keeper: Card, dupId: string, now: Date): Promise<{ keeper: Card; gone: Card } | null> {
+  const shopId = shop.id;
+  const { card: dup } = await lockCard(tx, shopId, dupId);
+  if (dup.mergedIntoId || !isGuestCard(dup)) return null;
+  let state = { stamps: keeper.stamps, pendingRewards: [...keeper.pendingRewards, ...dup.pendingRewards] };
+  const earned: string[] = [];
+  for (let i = 0; i < dup.stamps; i++) {
+    const step = applyStamp(state, shop);
+    if (step.earned) earned.push(step.earned);
+    state = { stamps: step.stamps, pendingRewards: step.pendingRewards };
+  }
+  const [kept] = await tx
+    .update(cards)
+    .set({
+      stamps: state.stamps,
+      pendingRewards: state.pendingRewards,
+      pendingWelcomeStamps: keeper.emailConfirmedAt ? 0 : Math.max(keeper.pendingWelcomeStamps, dup.pendingWelcomeStamps),
+      pendingPhoneStamps: keeper.phone ? 0 : Math.max(keeper.pendingPhoneStamps, dup.pendingPhoneStamps),
+      lastStampedAt: [keeper.lastStampedAt, dup.lastStampedAt].filter(Boolean).sort((a, b) => b!.getTime() - a!.getTime())[0] ?? null,
+      updatedAt: now,
+    })
+    .where(eq(cards.id, keeper.id))
+    .returning();
+  const [gone] = await tx
+    .update(cards)
+    .set({ mergedIntoId: keeper.id, stamps: 0, pendingRewards: [], pendingWelcomeStamps: 0, pendingPhoneStamps: 0, updatedAt: now })
+    .where(eq(cards.id, dup.id))
+    .returning();
+  const evs: NewEvent[] = [];
+  if (dup.stamps > 0) {
+    evs.push({ shopId, cardId: keeper.id, type: "adjust", delta: dup.stamps, source: "system", note: "Merged duplicate card", createdAt: now });
+    evs.push({ shopId, cardId: dup.id, type: "adjust", delta: -dup.stamps, source: "system", note: "Merged into another card", createdAt: now });
+  }
+  for (const label of earned) evs.push(rewardEvent(shopId, keeper.id, { source: "system" }, label, now));
+  await appendEvents(tx, evs);
+  return { keeper: kept, gone };
+}
+
+/**
+ * The customer proved a number that already belongs to another card here (`keeperId`): fold this guest
+ * card into it, so a fresh scan on a new phone doesn't leave them with two cards. Null if `guestId` isn't
+ * a guest card any more.
+ */
+export async function foldGuestInto(db: Db, shopId: string, guestId: string, keeperId: string, now: Date = new Date()): Promise<{ shop: Shop; keeper: Card; gone: Card } | null> {
+  if (guestId === keeperId) return null;
+  return db.transaction(async (tx) => {
+    const { card: keeper, shop } = await lockCard(tx, shopId, keeperId);
+    const r = await foldGuest(tx, shop, keeper, guestId, now);
+    return r ? { shop, ...r } : null;
+  });
+}
+
 /**
  * One phone, one card per shop. When a phone's Wallet holds several cards for a shop (rescanning the
- * poster in a private tab, another browser), its guest cards (no email) are folded into the phone's
- * main card: stamps and banked rewards move over, and the guest card's pass turns void. Cards with an
- * email are never merged into each other (two people can share a phone).
+ * poster in a private tab, another browser), its guest cards (no number, no email) are folded into the
+ * phone's main card: stamps and banked rewards move over, and the guest card's pass turns void. Claimed
+ * cards are never merged into each other (two people can share a phone).
  */
 export async function mergeDeviceCards(db: Db, deviceId: string, now: Date = new Date()): Promise<{ shop: Shop; keeper: Card; merged: Card[] }[]> {
   const rows = await db
@@ -193,51 +304,22 @@ export async function mergeDeviceCards(db: Db, deviceId: string, now: Date = new
   for (const [shopId, list] of byShop) {
     if (list.length < 2) continue;
     const ranked = [...list].sort((a, b) =>
-      Number(!!b.email) - Number(!!a.email) ||
+      Number(!isGuestCard(b)) - Number(!isGuestCard(a)) ||
       b.pendingRewards.length - a.pendingRewards.length ||
       b.stamps - a.stamps ||
       a.createdAt.getTime() - b.createdAt.getTime());
     const keeperId = ranked[0].id;
-    const guests = ranked.slice(1).filter((c) => !c.email).map((c) => c.id);
+    const guests = ranked.slice(1).filter(isGuestCard).map((c) => c.id);
     if (guests.length === 0) continue;
     const result = await db.transaction(async (tx) => {
       const { card: keeper0, shop } = await lockCard(tx, shopId, keeperId);
       let keeper = keeper0;
       const merged: Card[] = [];
       for (const id of guests) {
-        const { card: dup } = await lockCard(tx, shopId, id);
-        if (dup.mergedIntoId || dup.email) continue;
-        let state = { stamps: keeper.stamps, pendingRewards: [...keeper.pendingRewards, ...dup.pendingRewards] };
-        const earned: string[] = [];
-        for (let i = 0; i < dup.stamps; i++) {
-          const step = applyStamp(state, shop);
-          if (step.earned) earned.push(step.earned);
-          state = { stamps: step.stamps, pendingRewards: step.pendingRewards };
-        }
-        [keeper] = await tx
-          .update(cards)
-          .set({
-            stamps: state.stamps,
-            pendingRewards: state.pendingRewards,
-            pendingWelcomeStamps: keeper.emailConfirmedAt ? 0 : Math.max(keeper.pendingWelcomeStamps, dup.pendingWelcomeStamps),
-            lastStampedAt: [keeper.lastStampedAt, dup.lastStampedAt].filter(Boolean).sort((a, b) => b!.getTime() - a!.getTime())[0] ?? null,
-            updatedAt: now,
-          })
-          .where(eq(cards.id, keeper.id))
-          .returning();
-        const [gone] = await tx
-          .update(cards)
-          .set({ mergedIntoId: keeper.id, stamps: 0, pendingRewards: [], pendingWelcomeStamps: 0, updatedAt: now })
-          .where(eq(cards.id, dup.id))
-          .returning();
-        const evs: NewEvent[] = [];
-        if (dup.stamps > 0) {
-          evs.push({ shopId, cardId: keeper.id, type: "adjust", delta: dup.stamps, source: "system", note: "Merged duplicate card", createdAt: now });
-          evs.push({ shopId, cardId: dup.id, type: "adjust", delta: -dup.stamps, source: "system", note: "Merged into another card", createdAt: now });
-        }
-        for (const label of earned) evs.push(rewardEvent(shopId, keeper.id, { source: "system" }, label, now));
-        await appendEvents(tx, evs);
-        merged.push(gone);
+        const r = await foldGuest(tx, shop, keeper, id, now);
+        if (!r) continue;
+        keeper = r.keeper;
+        merged.push(r.gone);
       }
       return { shop, keeper, merged };
     });
@@ -255,19 +337,23 @@ export async function markWelcomeNudge(db: DbOrTx, cardId: string, now: Date = n
   const [card] = await db
     .update(cards)
     .set({ welcomeNudgedAt: now, updatedAt: now })
-    .where(and(eq(cards.id, cardId), isNull(cards.email), isNull(cards.welcomeNudgedAt), isNull(cards.mergedIntoId), sql`${cards.pendingWelcomeStamps} > 0`))
+    .where(and(
+      eq(cards.id, cardId), isNull(cards.welcomeNudgedAt), isNull(cards.mergedIntoId),
+      // Free stamps still waiting on a detail they haven't given (see welcomeWaiting).
+      sql`(case when ${cards.phone} is null then ${cards.pendingPhoneStamps} else 0 end) + (case when ${cards.email} is null then ${cards.pendingWelcomeStamps} else 0 end) > 0`,
+    ))
     .returning();
   return card ?? null;
 }
 
-/** Scan-to-Wallet cards nobody kept: no email, never stamped, not in a wallet, older than a week. `null` = every shop. */
+/** Scan-to-Wallet cards nobody kept: no number or email, never stamped, not in a wallet, older than a week. `null` = every shop. */
 export async function pruneAbandonedCards(db: DbOrTx, shopId: string | null, now: Date = new Date()): Promise<void> {
   // A string, not a Date: postgres-js can't serialise a Date in a raw sql`` template (pglite can, so tests passed).
   const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60_000).toISOString();
   const inShop = shopId ? sql`c.shop_id = ${shopId} and` : sql``;
   await db.execute(sql`
     delete from cards c
-    where ${inShop} c.email is null and c.last_stamped_at is null and c.stamps = 0
+    where ${inShop} c.email is null and c.phone is null and c.last_stamped_at is null and c.stamps = 0
       and c.google_object_id is null and c.created_at < ${cutoff}::timestamptz
       and not exists (select 1 from wallet_registrations w where w.card_id = c.id)`);
   // Merged duplicates are only kept so their phone can fetch the voided pass; once it's deleted from Wallet, drop them.
@@ -399,14 +485,19 @@ export async function undoLastStamp(db: Db, shopId: string, cardId: string, who:
   });
 }
 
-/** Staff search by first name: a few matches, first name + code only, most recent visitor first. */
+/**
+ * Staff search by first name, or by phone number (4+ digits match anywhere in it, so the last four
+ * work): a few matches, most recent visitor first.
+ */
 export async function searchCardsByName(db: DbOrTx, shopId: string, q: string, limit = 6): Promise<Card[]> {
   const name = q.trim().replace(/[%_\\]/g, "");
   if (name.length < 2) return [];
+  const digits = name.replace(/\D/g, "");
+  const byPhone = /^[\d\s().+-]+$/.test(name) && digits.length >= 4;
   return db
     .select()
     .from(cards)
-    .where(and(eq(cards.shopId, shopId), isNull(cards.mergedIntoId), ilike(cards.firstName, `${name}%`)))
+    .where(and(eq(cards.shopId, shopId), isNull(cards.mergedIntoId), byPhone ? sql`${cards.phone} like ${`%${digits}%`}` : ilike(cards.firstName, `${name}%`)))
     .orderBy(sql`${cards.lastStampedAt} desc nulls last`)
     .limit(limit);
 }
@@ -420,8 +511,8 @@ export async function redeemReward(db: Db, shopId: string, cardId: string, who: 
     const { card } = await lockCard(tx, shopId, cardId);
     const idx = reward === undefined ? (card.pendingRewards.length ? 0 : -1) : card.pendingRewards.indexOf(reward);
     if (idx < 0) throw new NoRewardAvailable();
-    // Rewards are the reason to sign up: no confirmed email, no free coffee.
-    if (!card.email || !card.emailConfirmedAt) throw new EmailRequired();
+    // Rewards are the reason to sign up: no confirmed number or email, no free coffee.
+    if (!canRedeem(card)) throw new EmailRequired();
     const label = card.pendingRewards[idx];
     const remaining = [...card.pendingRewards.slice(0, idx), ...card.pendingRewards.slice(idx + 1)];
     const [updated] = await tx.update(cards).set({ pendingRewards: remaining, updatedAt: now }).where(eq(cards.id, cardId)).returning();
@@ -459,5 +550,18 @@ export async function adjustStamps(db: Db, shopId: string, cardId: string, delta
     const [updated] = await tx.update(cards).set({ stamps: state.stamps, pendingRewards: state.pendingRewards, updatedAt: now }).where(eq(cards.id, cardId)).returning();
     const evs = await appendEvents(tx, pending);
     return { card: updated, events: evs, rewardEarned: earned.length > 0, rewardsEarned: earned };
+  });
+}
+
+/**
+ * Empty a card: no stamps, no banked rewards. Only the landing-page demo café uses this, so visitors
+ * can run the stamp-to-reward story again. Logged as an "adjust" like any other correction.
+ */
+export async function resetCard(db: Db, shopId: string, cardId: string, who: Actor, now: Date = new Date()): Promise<MutationResult> {
+  return db.transaction(async (tx) => {
+    const { card } = await lockCard(tx, shopId, cardId);
+    const [updated] = await tx.update(cards).set({ stamps: 0, pendingRewards: [], lastStampedAt: null, updatedAt: now }).where(eq(cards.id, cardId)).returning();
+    const evs = await appendEvents(tx, [{ shopId, cardId, type: "adjust", delta: -card.stamps, source: who.source, actor: who.actor ?? null, note: "Demo reset", createdAt: now }]);
+    return { card: updated, events: evs };
   });
 }

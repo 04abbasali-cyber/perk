@@ -17,7 +17,7 @@ import { getEnv } from "@/lib/env";
 import { signCounterToken } from "@/lib/security/hmac";
 
 export type ActionResult = CardView | { error: string; recentAt?: string };
-export type NameMatch = { id: string; firstName: string; shortCode: string; stamps: number };
+export type NameMatch = { id: string; firstName: string; shortCode: string; stamps: number; /** Last four digits of the saved number, if any. */ phoneLast4: string | null };
 export type PinState = { error?: string };
 
 async function requireStaffShop(slug: string): Promise<Shop> {
@@ -86,11 +86,11 @@ export async function staffOpenCard(slug: string, cardId: string): Promise<Actio
   return toCardView(shop, card);
 }
 
-/** First-name search for customers who forgot their phone. Returns first name and code only. */
+/** Name or number search for customers who forgot their phone. Returns first name, code and the number's last four only. */
 export async function staffSearch(slug: string, q: string): Promise<NameMatch[]> {
   const shop = await requireStaffShop(slug);
   const rows = await searchCardsByName(db, shop.id, q);
-  return rows.map((c) => ({ id: c.id, firstName: c.firstName ?? "", shortCode: c.shortCode, stamps: c.stamps }));
+  return rows.map((c) => ({ id: c.id, firstName: c.firstName ?? "", shortCode: c.shortCode, stamps: c.stamps, phoneLast4: c.phone ? c.phone.slice(-4) : null }));
 }
 
 /** `confirmed` is true once staff tapped "add another" after the recent-stamp warning. */

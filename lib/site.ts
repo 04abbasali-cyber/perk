@@ -17,3 +17,11 @@ export const PROVINCE = process.env.NEXT_PUBLIC_LEGAL_PROVINCE || "[Province]";
 export const SOURCE_URL = "https://github.com/prasanthsasikumar/perk";
 /** Public hostname of this deployment (from NEXT_PUBLIC_APP_URL), for copy like "host/your-shop". */
 export const APP_HOST = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").host;
+
+/**
+ * Slug of the pretend café whose card visitors can add from the landing page and stamp themselves.
+ * The shop must exist in the database (npm run seed:demo). Empty string hides the landing demo.
+ */
+export const DEMO_SHOP_SLUG = process.env.NEXT_PUBLIC_DEMO_SHOP_SLUG ?? "maple-bean";
+/** Absolute base URL of this deployment, for links that leave the browser (QR codes). */
+export const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");

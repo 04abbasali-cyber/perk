@@ -11,7 +11,7 @@ export type CardTheme = { name: string; initials: string; reward: string; bg: st
 
 export const MAPLE: CardTheme = { name: "Maple & Bean", initials: "M&B", reward: "Any drink, on us", bg: "#3e2a20", bg2: "#2f1f17", text: "#f4e9d6", ink: "#e6c393" };
 
-export function WalletCard({ stamps, member = "Maya", id, flip = false, theme = MAPLE }: { stamps: number; member?: string; id?: string; flip?: boolean; theme?: CardTheme }) {
+export function WalletCard({ stamps, member = "Maya", id, flip = false, theme = MAPLE, fresh }: { stamps: number; member?: string; id?: string; flip?: boolean; theme?: CardTheme; /** A stamp that just landed, for CSS to animate. */ fresh?: number }) {
   const vars = { "--mb": theme.bg, "--mb-2": theme.bg2, "--mb-cream": theme.text, "--mb-latte": theme.ink } as CSSProperties;
   return (
     <div className="pl-card" style={vars} data-card={id} aria-label={`Example ${theme.name} stamp card with ${stamps} of 10 stamps`} role="img">
@@ -29,7 +29,7 @@ export function WalletCard({ stamps, member = "Maya", id, flip = false, theme = 
             {STAMP_TILT.map((tilt, i) => (
               <li key={i} className={i === 9 ? "pl-slot pl-slot--reward" : "pl-slot"}>
                 {i === 9 ? <span className="pl-slot-free">Free</span> : null}
-                <span className="pl-ink" data-stamp={i} data-on={i < stamps ? "" : undefined} style={{ rotate: `${tilt}deg` }}>
+                <span className="pl-ink" data-stamp={i} data-on={i < stamps ? "" : undefined} data-fresh={i === fresh ? "" : undefined} style={{ rotate: `${tilt}deg` }}>
                   <CupGlyph />
                 </span>
               </li>

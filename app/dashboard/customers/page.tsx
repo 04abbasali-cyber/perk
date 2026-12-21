@@ -47,7 +47,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/dashbo
               </thead>
               <tbody className="divide-y divide-line">
                 {items.map((c) => (
-                  <CustomerRow key={c.id} card={{ id: c.id, shortCode: c.shortCode, firstName: c.firstName, email: c.email, stamps: c.stamps, pendingRewards: c.pendingRewards, lastStampedAt: c.lastStampedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString() }} shop={{ stampsRequired: shop.stampsRequired, brandColor: shop.brandColor, stampStyle: shop.stampStyle, milestones: bonusStampPositions(shop) }} />
+                  <CustomerRow key={c.id} card={{ id: c.id, shortCode: c.shortCode, firstName: c.firstName, email: c.email, phoneLast4: c.phone ? c.phone.slice(-4) : null, stamps: c.stamps, pendingRewards: c.pendingRewards, lastStampedAt: c.lastStampedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString() }} shop={{ stampsRequired: shop.stampsRequired, brandColor: shop.brandColor, stampStyle: shop.stampStyle, milestones: bonusStampPositions(shop) }} />
                 ))}
               </tbody>
             </table>

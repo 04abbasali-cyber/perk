@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { backupCardEmail, cardStatus, finishCardDetails, openCardHere, sendOpenLink, type BackupState, type FinishState, type OpenLinkState } from "../../actions";
+import Link from "next/link";
+import { backupCardEmail, cardStatus, confirmPhoneCode, demoReset, demoStamp, finishCardDetails, openCardHere, openWithCode, sendOpenCode, sendOpenLink, sendPhoneCode, type BackupState, type DemoState, type FinishState, type OpenLinkState, type PhoneState } from "../../actions";
 import { Select } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 /** Locked card page: email the owner a single-use link that opens the card on this phone. */
@@ -17,6 +18,92 @@ export function SendOpenLink({ slug, cardId, maskedEmail }: { slug: string; card
       <Button type="submit" loading={pending} className="w-full">Email a link to {maskedEmail}</Button>
       {state.error && <p className="text-sm text-danger">{state.error}</p>}
     </form>
+  );
+}
+
+/** Six-digit code box: the phone offers the texted code above the keyboard (one-time-code). */
+function CodeInput({ invalid }: { invalid?: boolean }) {
+  return (
+    <Input
+      id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={7}
+      placeholder="••••••" aria-label="6-digit code" invalid={invalid} required autoFocus
+      className="text-center font-mono text-xl tracking-[0.4em]"
+    />
+  );
+}
+
+function TestModeNote() {
+  return <p className="text-xs text-ink-muted">Test mode: no text is sent. The code is in the server log.</p>;
+}
+
+/**
+ * Card page: confirm a mobile number with a texted code. The right code saves it and drops the free
+ * stamps held for it on the card (the server redirects back with a notice).
+ */
+export function PhoneForm({ slug, cardId, cta }: { slug: string; cardId: string; cta: string }) {
+  const [round, setRound] = useState(0);
+  return <PhoneSteps key={round} slug={slug} cardId={cardId} cta={cta} restart={() => setRound((r) => r + 1)} />;
+}
+
+function PhoneSteps({ slug, cardId, cta, restart }: { slug: string; cardId: string; cta: string; restart: () => void }) {
+  const [sent, send, sending] = useActionState<PhoneState, FormData>(sendPhoneCode.bind(null, slug, cardId), {});
+  const [checked, check, checking] = useActionState<PhoneState, FormData>(confirmPhoneCode.bind(null, slug, cardId), {});
+  if (sent.step !== "code" || !sent.phone) {
+    return (
+      <form action={send} className="flex flex-col gap-3" noValidate>
+        <Field label="Mobile number" htmlFor="phone" hint="We'll text you a code. No marketing texts, ever." error={sent.error}>
+          <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="(613) 555-0142" invalid={!!sent.error} required />
+        </Field>
+        <Button type="submit" loading={sending} className="w-full">{cta}</Button>
+      </form>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <form action={check} className="flex flex-col gap-3" noValidate>
+        <p className="text-[15px] text-ink-soft" role="status">We texted a code to <span className="font-medium text-ink">{sent.display}</span>.</p>
+        <input type="hidden" name="phone" value={sent.phone} />
+        <CodeInput invalid={!!checked.error} />
+        {checked.error && <p className="text-sm text-danger" role="alert">{checked.error}</p>}
+        {sent.testMode && <TestModeNote />}
+        <Button type="submit" loading={checking} className="w-full">Confirm</Button>
+      </form>
+      <div className="flex justify-between text-sm">
+        <button type="button" onClick={restart} className="text-ink-soft underline underline-offset-2">Change number</button>
+        <form action={send}>
+          <input type="hidden" name="phone" value={sent.phone} />
+          <button type="submit" disabled={sending} className="text-ink-soft underline underline-offset-2 disabled:opacity-50">{sending ? "Sending…" : "Send a new code"}</button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/** Locked card page: text a code to the card's own number; the right code opens the card on this phone. */
+export function OpenByText({ slug, cardId, maskedPhone }: { slug: string; cardId: string; maskedPhone: string }) {
+  const [sent, send, sending] = useActionState<PhoneState, FormData>(() => sendOpenCode(slug, cardId), {});
+  const [checked, check, checking] = useActionState<PhoneState, FormData>(openWithCode.bind(null, slug, cardId), {});
+  if (sent.step !== "code") {
+    return (
+      <form action={send} className="flex flex-col gap-2">
+        <Button type="submit" loading={sending} className="w-full">Text a code to {maskedPhone}</Button>
+        {sent.error && <p className="text-sm text-danger" role="alert">{sent.error}</p>}
+      </form>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <form action={check} className="flex flex-col gap-3" noValidate>
+        <p className="text-[15px] text-ink-soft" role="status">We texted a code to <span className="font-medium text-ink">{sent.display}</span>.</p>
+        <CodeInput invalid={!!checked.error} />
+        {checked.error && <p className="text-sm text-danger" role="alert">{checked.error}</p>}
+        {sent.testMode && <TestModeNote />}
+        <Button type="submit" loading={checking} className="w-full">Open my card</Button>
+      </form>
+      <form action={send} className="text-sm">
+        <button type="submit" disabled={sending} className="text-ink-soft underline underline-offset-2 disabled:opacity-50">{sending ? "Sending…" : "Send a new code"}</button>
+      </form>
+    </div>
   );
 }
 
@@ -124,7 +211,57 @@ export function FinishCardForm({ slug, cardId, marketingLabel, gift }: { slug: s
         <span>{marketingLabel}</span>
       </label>
       {state.error && <p className="text-sm text-danger" role="alert">{state.error}</p>}
-      <Button type="submit" loading={pending} className="w-full">{gift > 0 ? `Get my ${gift} free ${gift === 1 ? "stamp" : "stamps"}` : "Save my details"}</Button>
+      <Button type="submit" loading={pending} className="w-full">{gift === 1 ? "Get my free stamp" : gift > 0 ? `Get my ${gift} free stamps` : "Save my details"}</Button>
     </form>
+  );
+}
+
+/**
+ * Landing-page demo café only: the visitor stamps their own card and watches it land in Wallet.
+ * Once the last stamp banks the reward, they can start over.
+ */
+export function DemoStamper({ slug, cardId, stamps, total, reward, inWallet }: { slug: string; cardId: string; stamps: number; total: number; reward: string | null; inWallet: boolean }) {
+  const router = useRouter();
+  const [state, stamp, stamping] = useActionState<DemoState, FormData>(async () => {
+    const r = await demoStamp(slug, cardId);
+    if (!r.error) router.refresh();
+    return r;
+  }, {});
+  const [, reset, resetting] = useActionState<DemoState, FormData>(async () => {
+    const r = await demoReset(slug, cardId);
+    if (!r.error) router.refresh();
+    return r;
+  }, {});
+  const done = !!reward;
+  const left = total - stamps;
+  return (
+    <section className="mt-6 rounded-3xl border-2 border-dashed border-line bg-paper p-5" data-testid="demo-stamper">
+      <p className="text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted">Demo café</p>
+      {done ? (
+        <>
+          <h2 className="mt-1 text-[20px] font-semibold tracking-[-0.01em]">That&rsquo;s the punchline</h2>
+          <p className="mt-1 text-[15px] leading-[1.55] text-ink-soft">{inWallet ? "Your phone just told you the free drink is ready. " : ""}That&rsquo;s the moment that brings a regular back to the counter.</p>
+          <div className="mt-4 flex flex-col gap-2.5">
+            <Link href="/start" className={buttonClass("primary", "md", "w-full")}>Design your caf&eacute;&rsquo;s card</Link>
+            <form action={reset}><Button type="submit" variant="secondary" loading={resetting} className="w-full">Start again</Button></form>
+          </div>
+        </>
+      ) : (
+        <>
+          <h2 className="mt-1 text-[20px] font-semibold tracking-[-0.01em]">You&rsquo;re the barista now</h2>
+          <p className="mt-1 text-[15px] leading-[1.55] text-ink-soft">
+            {inWallet
+              ? "Tap to stamp your own card, then lock your phone. The stamp lands on your Wallet card in a few seconds."
+              : "Add the card to your Wallet below, then come back here and stamp it. The stamp lands on your phone in a few seconds."}
+          </p>
+          <form action={stamp} className="mt-4">
+            <Button type="submit" loading={stamping} className="w-full">Give me a stamp</Button>
+          </form>
+          <p className="mt-2.5 text-center text-[13px] text-ink-muted" role="status">
+            {state.error ?? (state.stamps !== undefined ? `Stamped. ${left} to go.` : `${left} more for the free drink.`)}
+          </p>
+        </>
+      )}
+    </section>
   );
 }

@@ -32,12 +32,12 @@ describe("google wallet builders", () => {
     const guest = { ...card, email: null, emailConfirmedAt: null, pendingRewards: [], pendingWelcomeStamps: 2 } as Card;
     const g = buildLoyaltyObject(shop, guest, "ISS", "https://perk.app");
     expect(g.textModulesData[0]).toEqual({ id: "email", header: "2 free stamps waiting", body: "Add your email to collect them." });
-    expect(g.linksModuleData.uris[0].description).toBe("Add my email");
+    expect(g.linksModuleData.uris[0].description).toBe("Add my details");
     expect(lockedRewardMessage(guest)).toBeNull();
     const locked = { ...guest, pendingRewards: ["Free coffee"] } as Card;
-    expect(emailPrompt(locked)).toEqual({ header: "Unlock your reward", body: "Free coffee is ready. Add your email to redeem it." });
+    expect(emailPrompt(locked)).toEqual({ header: "Unlock your reward", body: "Free coffee is ready. Add your number to redeem it." });
     expect(lockedRewardMessage(locked)).toMatchObject({ id: "locked-1", header: "Free coffee is ready" });
-    expect(lockedRewardMessage({ ...locked, email: "a@b.c" } as Card)?.body).toMatch(/^Confirm your email/);
+    expect(lockedRewardMessage({ ...locked, email: "a@b.c" } as Card)?.body).toMatch(/^Add your number or confirm your email/);
     expect(lockedRewardMessage({ ...locked, email: "a@b.c", emailConfirmedAt: new Date() } as Card)).toBeNull();
   });
   it("save JWT verifies and carries the object", async () => {

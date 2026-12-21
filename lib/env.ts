@@ -31,6 +31,12 @@ const schema = z.object({
   GOOGLE_WALLET_SA_EMAIL: z.string().optional(),
   GOOGLE_WALLET_SA_KEY_PEM: z.string().optional(),
   WALLET_DRY_RUN: z.string().optional(),
+  /** Twilio Verify, for the texted code that confirms a customer's number. All three or none. */
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  TWILIO_VERIFY_SERVICE_SID: z.string().optional(),
+  /** "1": print codes to the server log instead of texting (the default outside production without Twilio). */
+  SMS_DRY_RUN: z.string().optional(),
   NEXT_PUBLIC_POSTHOG_KEY: z.string().optional(),
   NEXT_PUBLIC_POSTHOG_HOST: z.string().optional(),
 });

@@ -87,7 +87,7 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
           <div className="flex items-start justify-between">
             <div>
               <p className="text-2xl font-semibold tracking-[-0.01em]">{card.firstName ?? "Guest"}</p>
-              {card.email === "none" && <p className="text-sm text-ink-muted">No email yet. Tell them to add one on their card for free stamps.</p>}
+              {!card.hasPhone && card.email === "none" && <p className="text-sm text-ink-muted">No number yet. Tell them to add it on their card for a free stamp.</p>}
               <p className={card.firstName ? "font-mono text-sm tracking-[0.2em] text-ink-muted" : "font-mono text-lg tracking-[0.2em]"}>{card.shortCode.slice(0, 4)}-{card.shortCode.slice(4)}</p>
               <p className="text-sm text-ink-soft">{card.lastStampedAt ? `Last stamp ${new Date(card.lastStampedAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })}` : "New card"}</p>
             </div>
@@ -102,10 +102,10 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
               Ready to redeem: {countRewards(card.pendingRewards).map((r) => (r.count > 1 ? `${r.reward} ×${r.count}` : r.reward)).join(" · ")}
             </p>
           )}
-          {card.rewardsAvailable > 0 && card.email !== "confirmed" && (
+          {card.rewardsAvailable > 0 && !card.verified && (
             <div role="alert" className="mt-3 rounded-xl border border-brick/30 bg-brick/5 p-3 text-sm">
-              <p className="font-medium text-ink">{card.email === "none" ? "Needs an email to redeem" : "Email not confirmed yet"}</p>
-              <p className="mt-0.5 text-ink-soft">{card.email === "none" ? "Ask them to open their card and add an email. Continue with Google takes one tap." : "Ask them to tap the link we emailed, or confirm with Google on their card."} Then scan again.</p>
+              <p className="font-medium text-ink">Needs their number to redeem</p>
+              <p className="mt-0.5 text-ink-soft">Ask them to open their card and add their number. We text a code; it takes a few seconds.{card.email === "unconfirmed" ? " Tapping the link we emailed works too." : ""} Then scan again.</p>
             </div>
           )}
           {error && <p className="mt-3 text-sm text-danger">{error}</p>}
@@ -128,7 +128,7 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
               <Button size="lg" variant="secondary" disabled>Redeem</Button>
             ) : (
               countRewards(card.pendingRewards).map((r) => (
-                <Button key={r.reward} size="lg" variant="secondary" disabled={pending || card.email !== "confirmed"} onClick={() => redeem(r.reward)}>
+                <Button key={r.reward} size="lg" variant="secondary" disabled={pending || !card.verified} onClick={() => redeem(r.reward)}>
                   Redeem {r.reward}{r.count > 1 ? ` (${r.count} banked)` : ""}
                 </Button>
               ))
@@ -169,7 +169,7 @@ function minutesAgo(iso: string): string {
   return m <= 0 ? "just now" : m === 1 ? "a minute ago" : `${m} minutes ago`;
 }
 
-/** For customers who forgot their phone: find them by first name. */
+/** For customers who forgot their phone: find them by first name or phone number. */
 function NameSearch({ slug, onPick }: { slug: string; onPick: (cardId: string) => void }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<NameMatch[] | null>(null);
@@ -187,17 +187,17 @@ function NameSearch({ slug, onPick }: { slug: string; onPick: (cardId: string) =
 
   return (
     <div className="space-y-2">
-      <label htmlFor="name-search" className="block text-sm font-medium text-ink-soft">Forgot their phone? Search by first name</label>
-      <Input id="name-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Maya" autoComplete="off" autoCorrect="off" />
+      <label htmlFor="name-search" className="block text-sm font-medium text-ink-soft">Forgot their phone? Search by first name or number</label>
+      <Input id="name-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Maya, or 0142" autoComplete="off" autoCorrect="off" />
       {results && q.trim().length >= 2 && (
         results.length === 0 ? (
-          <p className="text-sm text-ink-muted">No one by that name. Try the card code.</p>
+          <p className="text-sm text-ink-muted">No one found. Try the card code.</p>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-paper">
             {results.map((m) => (
               <li key={m.id}>
                 <button type="button" onClick={() => onPick(m.id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-cream">
-                  <span className="font-medium">{m.firstName}</span>
+                  <span className="font-medium">{m.firstName || "Guest"}{m.phoneLast4 && <span className="ml-2 font-normal text-ink-muted">&bull;&bull;&bull;{m.phoneLast4}</span>}</span>
                   <span className="flex items-center gap-3 text-xs text-ink-muted">
                     <span>{m.stamps} stamp{m.stamps === 1 ? "" : "s"}</span>
                     <span className="font-mono">{m.shortCode.slice(0, 4)}-{m.shortCode.slice(4)}</span>

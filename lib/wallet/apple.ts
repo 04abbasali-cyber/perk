@@ -1,4 +1,5 @@
 import { cardPassLink, cardQrValue } from "@/lib/security/card-tokens";
+import { askLabel, canRedeem, redeemAsk, welcomeWaiting } from "@/lib/domain/identity";
 import { PKPass } from "passkit-generator";
 import type { Card, Shop } from "@/lib/db/schema";
 import { getEnv, pemFromEnv } from "@/lib/env";
@@ -21,6 +22,7 @@ export type PassJsonOptions = { appUrl: string; passTypeId: string; teamId: stri
 /** Pure pass.json builder — the part worth unit-testing. */
 export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, teamId }: PassJsonOptions) {
   const near = nearbyLocation(shop);
+  const waiting = welcomeWaiting(card);
   // Text in a colour that reads on the card: light cards get dark text.
   const fg = hexToRgb(readableOn(shop.brandColor));
   return {
@@ -53,10 +55,10 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
       auxiliaryFields: card.pendingRewards.length > 0 ? [{ key: "ready", label: "READY TO REDEEM", value: summarizeRewards(card.pendingRewards) }] : [],
       backFields: [
         // First in Pass Details: tapping a lock-screen nudge opens Wallet, not a link, so the link has to be the first thing they see.
-        ...(card.pendingWelcomeStamps > 0 && !card.mergedIntoId
-          ? [{ key: "bonus", label: `${card.pendingWelcomeStamps} free stamps waiting`, value: `Add your email to collect them: ${cardPassLink(appUrl, shop.slug, card)}` }]
-          : card.pendingRewards.length > 0 && !card.emailConfirmedAt && !card.mergedIntoId
-            ? [{ key: "bonus", label: "Unlock your reward", value: `${card.email ? "Confirm" : "Add"} your email to redeem it: ${cardPassLink(appUrl, shop.slug, card)}` }]
+        ...(waiting && !card.mergedIntoId
+          ? [{ key: "bonus", label: `${waiting.n} free ${waiting.n === 1 ? "stamp" : "stamps"} waiting`, value: `${askLabel(waiting.ask)} to collect ${waiting.n === 1 ? "it" : "them"}: ${cardPassLink(appUrl, shop.slug, card)}` }]
+          : card.pendingRewards.length > 0 && !canRedeem(card) && !card.mergedIntoId
+            ? [{ key: "bonus", label: "Unlock your reward", value: `${redeemAsk(card)} to redeem it: ${cardPassLink(appUrl, shop.slug, card)}` }]
             : []),
         // Changes on every stamp, reward and redemption; changeMessage makes iOS show it on the lock screen.
         { key: "latest", label: "Latest", value: card.mergedIntoId ? `Merged into your other ${shop.name} card. You can delete this one.` : latestLine(shop, card), changeMessage: "%@" },
@@ -71,18 +73,18 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
 }
 
 /**
- * The Latest field. iOS shows it on the lock screen whenever it changes, so the email nudge rides on two
+ * The Latest field. iOS shows it on the lock screen whenever it changes, so the sign-up nudge rides on two
  * moments only: once right after the pass lands in Wallet, and whenever a reward is ready but can't be
  * redeemed yet. Ordinary stamps show plain progress.
  */
-export function latestLine(shop: Pick<Shop, "stampsRequired" | "rewardText" | "rewardTiers">, card: Pick<Card, "stamps" | "pendingRewards" | "pendingWelcomeStamps" | "email" | "emailConfirmedAt" | "welcomeNudgedAt" | "lastStampedAt">): string {
-  if (card.pendingRewards.length > 0 && !(card.email && card.emailConfirmedAt)) {
+export function latestLine(shop: Pick<Shop, "stampsRequired" | "rewardText" | "rewardTiers">, card: Pick<Card, "stamps" | "pendingRewards" | "pendingWelcomeStamps" | "pendingPhoneStamps" | "phone" | "email" | "emailConfirmedAt" | "welcomeNudgedAt" | "lastStampedAt">): string {
+  if (card.pendingRewards.length > 0 && !canRedeem(card)) {
     const reward = card.pendingRewards[card.pendingRewards.length - 1];
-    return `${reward} is ready. ${card.email ? "Confirm your email" : "Add your email"} to redeem it.`;
+    return `${reward} is ready. ${redeemAsk(card)} to redeem it.`;
   }
-  const n = card.pendingWelcomeStamps;
+  const waiting = welcomeWaiting(card);
   const noStampSinceNudge = card.welcomeNudgedAt && (!card.lastStampedAt || card.lastStampedAt <= card.welcomeNudgedAt);
-  if (n > 0 && !card.email && noStampSinceNudge) return `${n} free ${n === 1 ? "stamp" : "stamps"} waiting. Add your email to collect them.`;
+  if (waiting && noStampSinceNudge) return `${waiting.n} free ${waiting.n === 1 ? "stamp" : "stamps"} waiting. ${askLabel(waiting.ask)} to collect ${waiting.n === 1 ? "it" : "them"}.`;
   return statusLine(card.stamps, card.pendingRewards, rewardTiers(shop));
 }
 

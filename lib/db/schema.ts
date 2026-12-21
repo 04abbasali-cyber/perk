@@ -138,6 +138,11 @@ export const cards = pgTable(
     pendingWelcomeStamps: integer("pending_welcome_stamps").notNull().default(0),
     /** When the owner tapped the emailed link, proving the address is theirs. */
     emailConfirmedAt: timestamp("email_confirmed_at", { withTimezone: true }),
+    /** Mobile number in E.164 (+1XXXXXXXXXX). Saved only once a texted code proves it, so set means confirmed. */
+    phone: text("phone"),
+    phoneConfirmedAt: timestamp("phone_confirmed_at", { withTimezone: true }),
+    /** Welcome stamps held back until the owner confirms a phone number (the rest wait on the email). */
+    pendingPhoneStamps: integer("pending_phone_stamps").notNull().default(0),
     /** When the "free stamps waiting" lock-screen nudge went out, right after the pass first landed in Wallet. */
     welcomeNudgedAt: timestamp("welcome_nudged_at", { withTimezone: true }),
     /** Set when this guest card was folded into another card on the same phone; its pass shows as voided. */
@@ -150,6 +155,8 @@ export const cards = pgTable(
     uniqueIndex("cards_shop_short_code").on(t.shopId, t.shortCode),
     /** One card per email per shop (emails are stored lowercased; NULLs don't collide). */
     uniqueIndex("cards_shop_email").on(t.shopId, t.email),
+    /** One card per phone number per shop. */
+    uniqueIndex("cards_shop_phone").on(t.shopId, t.phone),
     index("cards_shop_last_stamped").on(t.shopId, t.lastStampedAt),
   ],
 );

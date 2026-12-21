@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { smsEnabled } from "@/lib/sms/verify";
+import { DEMO_SHOP_SLUG } from "@/lib/site";
 import { db } from "@/lib/db/client";
 import { getShopBySlug } from "@/lib/db/queries/shops";
 import { resolveCard } from "@/lib/db/queries/cards";
@@ -36,7 +38,7 @@ export async function GET(req: Request, ctx: RouteContext<"/[slug]/add">) {
     const ip = (req.headers.get("x-forwarded-for")?.split(",")[0] ?? req.headers.get("x-real-ip") ?? "unknown").trim();
     const rl = await checkRateLimit(db, `card_create:${ip}`, 30, 60 * 60_000);
     if (!rl.allowed) return to(`/${slug}?error=rate_limited`);
-    card = await createInstantCard(db, shop.id, instantTermsWording(shop.name));
+    card = await createInstantCard(db, shop.id, instantTermsWording(shop.name), new Date(), { phones: smsEnabled() && shop.slug !== DEMO_SHOP_SLUG });
     pruneAbandonedCards(db, shop.id).catch((e) => console.error("[cards] prune failed", e));
   }
   await setCardCookie(shop.id, card.id);
