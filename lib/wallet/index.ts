@@ -2,7 +2,7 @@ import { waitUntil } from "@vercel/functions";
 import type { Card, Shop } from "@/lib/db/schema";
 import { appleWallet } from "./apple";
 import { pushToShopCards } from "./apns";
-import { googleWallet, updateGoogleObjects } from "./google";
+import { googleWallet, updateGoogleClass, updateGoogleObjects } from "./google";
 
 /** Fan out an update to every wallet that may hold this card. Logs failures; never throws. */
 export async function notifyWallets(shop: Shop, card: Card): Promise<void> {
@@ -42,6 +42,8 @@ export function passContentChanged(before: Shop, after: Shop): boolean {
 export async function notifyShopWallets(shop: Shop): Promise<void> {
   const jobs: Array<{ provider: string; run: () => Promise<void> }> = [
     { provider: "apple", run: () => pushToShopCards(shop.id) },
+    // The class holds the name, colour and logo (the stamp stands in when there's no logo); the objects hold the rest.
+    { provider: "google", run: () => updateGoogleClass(shop) },
     { provider: "google", run: () => updateGoogleObjects(shop) },
   ];
   const results = await Promise.allSettled(jobs.map((j) => j.run()));
