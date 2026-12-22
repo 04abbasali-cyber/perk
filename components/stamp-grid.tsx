@@ -55,7 +55,7 @@ export function StampIcon({ style, className = "" }: { style: StampStyle; classN
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden>
       {STAMP_ICONS[style].map((p, i) =>
-        p.kind === "fill" ? <path key={i} d={p.d} fill="currentColor" /> : <path key={i} d={p.d} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />,
+        p.kind === "fill" ? <path key={i} d={p.d} fill="currentColor" fillRule={p.evenodd ? "evenodd" : undefined} transform={p.t} /> : <path key={i} d={p.d} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" transform={p.t} />,
       )}
     </svg>
   );

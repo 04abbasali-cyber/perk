@@ -138,7 +138,7 @@ export default function MarketingPage() {
 
             <div className="pl-scene" aria-hidden>
               <div className="pl-poster" data-poster>
-                <span className="pl-poster-logo">M&amp;B</span>
+                <span className="pl-poster-logo"><CupGlyph /></span>
                 <p className="pl-poster-cafe">Maple &amp; Bean</p>
                 <p className="pl-poster-title">Scan for your free stamp card</p>
                 <div className="pl-poster-qr"><FakeQr seed={3} /></div>
@@ -163,7 +163,7 @@ export default function MarketingPage() {
                     </div>
                   </div>
                   <div className="pl-notif" data-notif>
-                    <span className="pl-notif-icon">M&amp;B</span>
+                    <span className="pl-notif-icon"><CupGlyph /></span>
                     <span className="pl-notif-text">
                       <b>Maple &amp; Bean</b>
                       Your free drink is ready. Show this card at the counter.
@@ -197,7 +197,7 @@ export default function MarketingPage() {
 
           <div className="pl-dash" data-dash>
             <div className="pl-dash-bar">
-              <span className="pl-dash-cafe"><span className="pl-card-logo">M&amp;B</span> Maple &amp; Bean</span>
+              <span className="pl-dash-cafe"><span className="pl-card-logo"><CupGlyph /></span> Maple &amp; Bean</span>
               <span className="pl-dash-note">Example dashboard · last 30 days</span>
             </div>
             <dl className="pl-stats">

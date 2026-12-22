@@ -4,6 +4,7 @@ import { useLayoutEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
+import { stampsLabel } from "@/lib/domain/tiers";
 
 /**
  * All landing-page motion lives here; the page itself is plain server-rendered HTML that reads fine
@@ -36,7 +37,7 @@ export function LandingMotion() {
         gsap.ticker.lagSmoothing(0);
 
         const stampIn = (el: Element, rot = -14) =>
-          gsap.fromTo(el, { scale: 2.4, autoAlpha: 0, rotation: rot }, { scale: 1, autoAlpha: 1, rotation: 0, duration: 0.42, ease: "back.out(2.4)", immediateRender: false });
+          gsap.fromTo(el, { scale: 2.4, autoAlpha: 0, rotation: rot, transformOrigin: "50% 50%" }, { scale: 1, autoAlpha: 1, rotation: 0, duration: 0.42, ease: "back.out(2.4)", immediateRender: false });
 
         /* ── Hero: lines rise, the slash underlines "punchline", the card lands and gets its two bonus stamps. ── */
         const heroCard = one("[data-hero-card]");
@@ -90,6 +91,7 @@ export function LandingMotion() {
           const cardInner = one("[data-card='story'] [data-card-inner]", story);
           const stamps = q("[data-card='story'] [data-stamp]", story);
           const count = one("[data-card='story'] [data-count]", story);
+          const togo = one("[data-card='story'] [data-togo]", story);
           const notif = one("[data-notif]", story);
           const staff = one("[data-staff]", story);
           const staffBtn = one("[data-staff-btn]", story);
@@ -163,6 +165,7 @@ export function LandingMotion() {
             tally.forEach((b, i) => b.classList.toggle("is-on", i <= Math.min(step, 3)));
             slashBar?.classList.toggle("is-on", on >= 10);
             if (count) count.textContent = String(on);
+            if (togo) togo.textContent = stampsLabel(10 - on);
             if (staffCount) staffCount.textContent = String(Math.max(on, 2));
           }
           sync();
@@ -207,7 +210,11 @@ export function LandingMotion() {
         /* ── Card styles: dealt in from the right like cards onto a table. ── */
         const styles = one("[data-styles]");
         if (styles) {
-          gsap.from(q(".pl-styles-item", styles), { x: 80, rotation: 6, autoAlpha: 0, duration: 0.8, ease: "back.out(1.4)", stagger: 0.07, scrollTrigger: { trigger: styles, start: "top 82%", once: true } });
+          // fromTo with a fixed end, and the CSS hover transition off while it plays: with a plain .from() the
+          // cards could settle tilted, because it read the half-moved spot as the end.
+          const cards = q(".pl-styles-item", styles);
+          gsap.set(cards, { transition: "none" });
+          gsap.fromTo(cards, { x: 80, rotation: 6, autoAlpha: 0 }, { x: 0, rotation: 0, autoAlpha: 1, duration: 0.8, ease: "back.out(1.4)", stagger: 0.07, clearProps: "transform,transition", scrollTrigger: { trigger: styles, start: "top 82%", once: true } });
         }
 
         /* ── Walk past the café: scroll walks Maya down the street; crossing the ring sends the nearby

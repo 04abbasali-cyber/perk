@@ -77,7 +77,9 @@ export function SettingsForm({ shop }: { shop: ShopSettings }) {
           value={design}
           onChange={setDesign}
           errors={e}
-          milestones={tiers.map((t) => t.stamps)}
+          rewardTiers={tiers}
+          attention={submitted}
+          surface="paper"
           hiddenInputs
         >
           <div className="space-y-3">

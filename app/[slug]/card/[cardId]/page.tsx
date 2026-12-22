@@ -6,22 +6,24 @@ import { getShopBySlug, publicShop } from "@/lib/db/queries/shops";
 import { getCard } from "@/lib/db/queries/cards";
 import { holdsCard } from "@/lib/cookies/card-cookie";
 import { cardQrValue } from "@/lib/security/card-tokens";
+import { readableOn } from "@/lib/color";
 import { maskEmail } from "@/lib/validation/join";
 import { detectPlatform } from "@/lib/ua";
-import { StampGrid } from "@/components/stamp-grid";
+import { CodePlate } from "@/components/stamp-card";
+import { LiveStampCard } from "@/components/live-stamp-card";
 import { Qr } from "@/components/qr";
 import { WalletLinks } from "@/components/wallet-buttons";
 import { walletRegistrations } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { Badge } from "@/components/ui/badge";
-import { ShopHeader } from "../../shop-header";
+import { CardSheet, SHEET_TEXT, SHEET_TITLE } from "../../shop-header";
+import { ClaimRow } from "./claim-row";
 import { AutoAddToWallet, BackupForm, DemoStamper, FinishCardForm, OpenByText, PhoneForm, SendOpenLink } from "./client";
 import { canRedeem, welcomeWaiting } from "@/lib/domain/identity";
 import { smsEnabled } from "@/lib/sms/verify";
 import { formatPhone, maskPhone } from "@/lib/validation/phone";
 import { consentWording } from "@/lib/domain/consent";
-import { RewardTiersList, pendingRewardsLabel } from "@/components/reward-tiers";
-import { bonusStampPositions } from "@/lib/domain/tiers";
+import { RewardTiersList } from "@/components/reward-tiers";
 import { DEMO_SHOP_SLUG, PRODUCT_NAME } from "@/lib/site";
 import { googleSignInEnabled } from "@/lib/auth/providers";
 import { googlePassSaved } from "@/lib/wallet/google";
@@ -68,107 +70,124 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
   const unclaimed = !card.email && !card.phone;
   const emailPending = (gift > 0 || (!!lockedReward && !phones)) && !card.emailConfirmedAt;
   const urgent = !demo && (unclaimed || phoneGift > 0 || !!lockedReward || emailPending);
-  const notices = (
-    <>
-      {sp.welcome === "1" && <p className="mt-6 rounded-2xl bg-accent-soft/50 p-4 text-[15px] font-medium" role="status">Email confirmed. Your free stamps are on your card.</p>}
-      {sp.welcome === "phone" && <p className="mt-6 rounded-2xl bg-accent-soft/50 p-4 text-[15px] font-medium" role="status">Number confirmed. Your free {card.stamps === 1 ? "stamp is" : "stamps are"} on your card.</p>}
-      {sp.welcome === "phone0" && <p className="mt-6 rounded-2xl bg-accent-soft/50 p-4 text-[15px] font-medium" role="status">Number confirmed. Your card is saved to it.</p>}
-      {sp.welcome === "back" && <p className="mt-6 rounded-2xl bg-accent-soft/50 p-4 text-[15px] font-medium" role="status">That number already had a card here, so we opened it. Any stamps from the new one moved over.</p>}
-      {gerr && GOOGLE_NOTICES[gerr] && <p className={`mt-6 rounded-2xl p-4 text-[15px] ${gerr === "taken" ? "bg-accent-soft/50 font-medium" : "border border-line bg-paper text-ink-soft"}`} role="status">{GOOGLE_NOTICES[gerr]}</p>}
-    </>
+  const welcome = typeof sp.welcome === "string" ? WELCOME_NOTICES[sp.welcome]?.(card.stamps) : undefined;
+  const googleNotice = gerr ? GOOGLE_NOTICES[gerr] : undefined;
+  const notices = (welcome || googleNotice) && (
+    <div className="mt-5 space-y-2.5">
+      {welcome && <p className="flex items-start gap-2.5 rounded-2xl bg-accent-soft px-4 py-3.5 text-[15px] font-medium leading-[1.45]" role="status"><Tick /> {welcome}</p>}
+      {googleNotice && <p className={`rounded-2xl px-4 py-3.5 text-[15px] leading-[1.45] ${gerr === "taken" ? "bg-accent-soft font-medium" : "border border-line bg-paper text-ink-soft"}`} role="status">{googleNotice}</p>}
+    </div>
   );
+
+  // One list for everything still to claim: the number first and open, the email one tap below it.
   const stampsWord = (n: number) => `${n} free ${n === 1 ? "stamp" : "stamps"}`;
-  const phoneSection = askPhone && (
-    <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
-      <p className="font-medium">{lockedReward ? `Add your number to redeem your ${lockedReward}` : phoneGift > 0 ? `Get ${phoneGift === 1 ? "a free stamp" : stampsWord(phoneGift)}: add your number` : "Add your number"}</p>
-      <p className="mb-4 mt-1 text-sm text-ink-soft">{lockedReward ? `Rewards need a confirmed number.${phoneGift > 0 ? ` You'll get your ${stampsWord(phoneGift)} too.` : ""}` : `Confirm it with a texted code and ${phoneGift > 0 ? (phoneGift === 1 ? "the stamp goes" : "the stamps go") + " straight onto this card" : "it's saved to this card"}. It also gets your card back if you lose your phone.`}</p>
-      <PhoneForm slug={slug} cardId={card.id} cta="Text me a code" />
+  const needsEmail = !card.email || emailPending;
+  const toClaim = phoneGift + (needsEmail ? gift : 0);
+  const claimTitle = lockedReward ? `Unlock your reward: ${lockedReward}` : toClaim === 1 ? (card.phone || card.email ? "One more free stamp" : "Claim your free stamp") : toClaim > 1 ? `Claim your ${stampsWord(toClaim)}` : "Keep this card safe";
+  const claimText = lockedReward
+    ? `It's yours once your ${phones ? "number" : "email"} is confirmed.${toClaim > 0 ? ` You'll get ${stampsWord(toClaim)} too.` : ""}`
+    : toClaim > 0 ? `${toClaim === 1 ? "It goes" : "They go"} straight onto this card. It's also how you get the card back if you lose your phone.` : "Lose your phone and you can still get your stamps back.";
+  const claim = (askPhone || needsEmail) && (
+    <section className="mt-5 overflow-hidden rounded-[24px] border border-line bg-paper shadow-[0_24px_40px_-28px_rgba(24,41,31,0.45)]" aria-labelledby="claim-title">
+      <div className="px-5 pb-5 pt-5">
+        <h2 id="claim-title" className="text-[25px] leading-[1.12] [text-wrap:balance]">{claimTitle}</h2>
+        <p className="mt-1.5 text-[15px] leading-[1.5] text-ink-soft">{claimText}</p>
+      </div>
+      {askPhone && (
+        <ClaimRow title="Your number" gift={phoneGift} open>
+          <PhoneForm slug={slug} cardId={card.id} cta="Text me a code" />
+        </ClaimRow>
+      )}
+      {phones && card.phone && <ClaimRow title="Your number" done note={formatPhone(card.phone)} />}
+      {!card.email ? (
+        <ClaimRow title="Your email" gift={gift} open={!askPhone}>
+          {google && (
+            <div className="mb-5 space-y-4">
+              <GoogleLink href={gHref("finish")} />
+              <OrDivider />
+            </div>
+          )}
+          <FinishCardForm slug={slug} cardId={card.id} marketingLabel={consentWording("marketing", shop.name)} gift={gift} />
+        </ClaimRow>
+      ) : emailPending ? (
+        <ClaimRow title="Confirm your email" gift={gift} open={!askPhone}>
+          <p className="mb-4 text-[15px] leading-[1.5] text-ink-soft">{google ? "Tap the link we emailed you on this phone, or confirm with Google if that's a Google address." : "Tap the link we emailed you, on this phone."}</p>
+          {google && <div className="mb-3"><GoogleLink href={gHref("open")} label="Confirm with Google" /></div>}
+          <SendOpenLink slug={slug} cardId={card.id} maskedEmail={maskEmail(card.email)} quiet={google} />
+        </ClaimRow>
+      ) : null}
     </section>
   );
-  const emailSection = (
-    !card.email ? (
-      <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
-        <p className="font-medium">{lockedReward && !phones ? `Add your email to redeem your ${lockedReward}` : gift > 0 ? (askPhone ? `Plus ${gift === 1 ? "one more free stamp" : `${gift} more free stamps`} for your email` : card.phone ? `${gift === 1 ? "One more free stamp" : `${gift} more free stamps`}: add your email` : `Get your ${stampsWord(gift)}`) : "Back up this card"}</p>
-        <p className="mb-4 mt-1 text-sm text-ink-soft">{lockedReward && !phones ? `Rewards need a confirmed email.${gift > 0 ? ` You'll get your ${stampsWord(gift)} too.` : ""}` : gift > 0 ? `Add your name and email, then tap the link we send you. ${gift === 1 ? "The stamp goes" : "The stamps go"} straight onto this card.` : "Add your email so you can get your card back if you lose your phone."}</p>
-        {google && (
-          <div className="mb-5 space-y-4">
-            <GoogleLink href={gHref("finish")} label={lockedReward && !phones ? "Continue with Google" : gift > 0 ? `Get my ${gift === 1 ? "free stamp" : stampsWord(gift)} with Google` : "Continue with Google"} />
-            <OrDivider />
-          </div>
-        )}
-        <FinishCardForm slug={slug} cardId={card.id} marketingLabel={consentWording("marketing", shop.name)} gift={gift} />
-      </section>
-    ) : emailPending ? (
-      <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
-        <p className="font-medium">{lockedReward ? `Confirm your email to redeem your ${lockedReward}` : `Your ${gift} free ${gift === 1 ? "stamp is" : "stamps are"} waiting`}</p>
-        <p className="mb-4 mt-1 text-sm text-ink-soft">{google ? "Tap the link we emailed you on this phone, or confirm with Google if that's a Google address." : `Tap the link we emailed you, on this phone, to ${lockedReward ? "unlock it" : "collect them"}.`}</p>
-        {google && <div className="mb-3"><GoogleLink href={gHref("open")} label="Confirm with Google" /></div>}
-        <SendOpenLink slug={slug} cardId={card.id} maskedEmail={maskEmail(card.email)} />
-      </section>
-    ) : (
-      <section className="mt-8 rounded-3xl border border-line bg-paper p-5">
-        <div className="flex items-center justify-between">
-          <p className="font-medium">Back up this card</p>
-          <Badge tone="ok">Saved</Badge>
-        </div>
-        <p className="mt-1 text-sm text-ink-soft">{`We'll send the link to ${card.email} again if you need it.`}{card.phone ? ` Your number ${formatPhone(card.phone)} works too.` : ""}</p>
-        <div className="mt-3"><BackupForm slug={slug} cardId={card.id} defaultEmail={card.email} /></div>
-      </section>
-    )
+  const backup = card.email && !emailPending && (
+    <section className="mt-6 rounded-[24px] border border-line bg-paper p-5">
+      <div className="flex items-center justify-between">
+        <h2 className="text-[20px]">Your card is saved</h2>
+        <Badge tone="ok">Saved</Badge>
+      </div>
+      <p className="mt-1 text-[15px] leading-[1.5] text-ink-soft">{`We'll send the link to ${card.email} again if you need it.`}{card.phone ? ` Your number ${formatPhone(card.phone)} works too.` : ""}</p>
+      <div className="mt-3"><BackupForm slug={slug} cardId={card.id} defaultEmail={card.email} /></div>
+    </section>
   );
+  const code = (size: number) => (
+    <CodePlate code={<p className="mt-1 font-mono text-[17px] tracking-[0.18em]" data-testid="short-code">{card.shortCode.slice(0, 4)}-{card.shortCode.slice(4)}</p>}>
+      <Qr value={cardQrValue(card)} size={size} label="Your card QR code" className="!p-0" />
+    </CodePlate>
+  );
+  const counterNote = <p className="mt-3 text-center text-[13px] opacity-80">Show this at the counter</p>;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
+    <main className="mx-auto flex w-full max-w-[430px] flex-1 flex-col px-5 pb-8 pt-6">
       {add && !(sp.add === "apple" && inAppleWallet) && <AutoAddToWallet href={add} slug={slug} cardId={card.id} />}
-      <ShopHeader shop={pub} subtitle="Your stamp card" />
-      {urgent && notices}
-      {urgent && phoneSection}
-      {urgent && emailSection}
+      <h1 className="sr-only">Your {shop.name} stamp card</h1>
+      {/* With something to claim, the QR moves below the sign-up so both the stamps and the ask fit on one screen. */}
+      <LiveStampCard shop={pub} stamps={card.stamps} pending={card.pendingRewards} fresh={sp.welcome === "1" || sp.welcome === "phone"}>
+        {!urgent && <div className="px-4 pb-4">{code(156)}{counterNote}</div>}
+      </LiveStampCard>
+      {notices}
       {demo && <DemoStamper slug={slug} cardId={card.id} stamps={card.stamps} total={shop.stampsRequired} reward={card.pendingRewards[0] ?? null} inWallet={inAppleWallet || !!card.googleObjectId} />}
+      {urgent && claim}
 
-      <section className="mt-6 rounded-3xl p-6 text-white shadow-xl" style={{ background: shop.brandColor }}>
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-sm opacity-90">Stamps</p>
-            <p className="text-3xl font-semibold leading-none">{card.stamps} <span className="text-lg opacity-80">/ {shop.stampsRequired}</span></p>
-          </div>
-          {card.pendingRewards.length > 0 && (
-            <span className="rounded-full bg-white px-3 py-1 text-right text-sm font-semibold" style={{ color: shop.brandColor }}>
-              Ready: {pendingRewardsLabel(card.pendingRewards)} 🎉
-            </span>
-          )}
-        </div>
-        <div className="mt-5 rounded-2xl bg-white p-4 text-ink">
-          <StampGrid stamps={card.stamps} total={shop.stampsRequired} color={shop.brandColor} style={shop.stampStyle} imageUrl={shop.stampImageUrl} milestones={bonusStampPositions(shop)} />
-          <RewardTiersList shop={shop} className="mt-3" />
-        </div>
-      </section>
-
-      <section className="mt-6 flex flex-col items-center rounded-3xl border border-line bg-paper p-6 text-center">
-        <p className="text-sm text-ink-soft">Show this at the counter</p>
-        <div className="mt-3"><Qr value={cardQrValue(card)} size={180} label="Your card QR code" /></div>
-        <p className="mt-3 font-mono text-lg tracking-[0.2em]" data-testid="short-code">{card.shortCode.slice(0, 4)}-{card.shortCode.slice(4)}</p>
-        <p className="text-xs text-ink-muted">Card code, if the scanner isn&rsquo;t handy</p>
-      </section>
+      {urgent && (
+        <section className="mt-5 rounded-[24px] px-5 pb-4 pt-6" style={{ background: shop.brandColor, color: readableOn(shop.brandColor) }}>
+          {code(168)}
+          {counterNote}
+        </section>
+      )}
 
       {walletNotice && <p className="mt-4 text-sm text-ink-soft">{walletNotice}</p>}
 
-      <section className="mt-6 space-y-3">
-        <p className="text-sm font-medium text-ink-soft">{inAppleWallet ? "Your wallet" : "Keep it in your wallet"}</p>
+      <section className="mt-6 flex flex-col items-center gap-3">
+        {!inAppleWallet && <p className="text-[15px] text-ink-soft">Keep it one tap away</p>}
         <WalletLinks platform={platform} cardId={card.id} inAppleWallet={inAppleWallet} />
       </section>
 
-
-      {!urgent && notices}
       {/* Demo visitors are trying the product, not joining a café: no sign-up boxes, no emails or texts sent. */}
-      {!urgent && !demo && phoneSection}
-      {!urgent && !demo && emailSection}
+      {!urgent && !demo && claim}
+      {!demo && backup}
+      {shop.rewardTiers.length > 0 && (
+        <section className="mt-6 px-1">
+          <h2 className="text-[20px]">What you can earn</h2>
+          <RewardTiersList shop={shop} className="mt-2" />
+        </section>
+      )}
 
-      <footer className="mt-auto pt-10 text-center text-xs text-ink-muted">
+      <footer className="mt-auto pt-10 text-center text-[13px] text-ink-muted">
         <Link href={`/${slug}`} className="underline">{shop.name}</Link> · Powered by <Link href="/" className="underline">{PRODUCT_NAME}</Link> · <Link href="/privacy" className="underline">Privacy</Link>
       </footer>
     </main>
   );
+}
+
+/** Said once, on arriving from the text or the email that confirmed something. */
+const WELCOME_NOTICES: Record<string, (stamps: number) => string> = {
+  "1": () => "Email confirmed. Your free stamps are on your card.",
+  phone: (stamps) => `Number confirmed. Your free ${stamps === 1 ? "stamp is" : "stamps are"} on your card.`,
+  phone0: () => "Number confirmed. Your card is saved to it.",
+  back: () => "That number already had a card here, so we opened it. Any stamps from the new one moved over.",
+};
+
+function Tick() {
+  return <svg aria-hidden viewBox="0 0 20 20" className="mt-px h-5 w-5 flex-none text-ok"><circle cx="10" cy="10" r="10" fill="currentColor" /><path d="M5.8 10.4l2.8 2.8 5.6-6" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 /**
@@ -185,20 +204,18 @@ const GOOGLE_NOTICES: Record<string, string> = {
 
 function LockedCard({ slug, shop, cardId, email, phone, googleHref, gerr }: { slug: string; shop: ReturnType<typeof publicShop>; cardId: string; email: string | null; phone: string | null; googleHref?: string; gerr?: string }) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
-      <ShopHeader shop={shop} subtitle="Stamp card" />
-      <section className="mt-8 rounded-3xl border border-line bg-paper p-6">
-        <h1 className="text-[20px] font-semibold tracking-[-0.01em]">This card lives on another phone</h1>
+    <CardSheet shop={shop} footer={<Link href={`/${slug}`} className="underline">{shop.name}</Link>}>
+        <h1 className={SHEET_TITLE}>This card lives on another phone</h1>
         {phone && (
           <>
-            <p className="mt-2 text-[15px] leading-[1.55] text-ink-soft">To keep stamps with their owner, a card opens only on the phone that got it. If it&rsquo;s yours, we&rsquo;ll text you a code that moves it here, stamps and all.</p>
+            <p className={SHEET_TEXT}>To keep stamps with their owner, a card opens only on the phone that got it. If it&rsquo;s yours, we&rsquo;ll text you a code that moves it here, stamps and all.</p>
             <div className="mt-5"><OpenByText slug={slug} cardId={cardId} maskedPhone={maskPhone(phone)} /></div>
             {email && <div className="mt-4"><OrDivider /></div>}
           </>
         )}
         {email ? (
           <>
-            {!phone && <p className="mt-2 text-[15px] leading-[1.55] text-ink-soft">To keep stamps with their owner, a card opens only on the phone that got it. If it&rsquo;s yours, we&rsquo;ll email you a link that moves it here, stamps and all.</p>}
+            {!phone && <p className={SHEET_TEXT}>To keep stamps with their owner, a card opens only on the phone that got it. If it&rsquo;s yours, we&rsquo;ll email you a link that moves it here, stamps and all.</p>}
             {gerr && GOOGLE_NOTICES[gerr] && <p className="mt-4 text-sm text-danger" role="alert">{GOOGLE_NOTICES[gerr]}</p>}
             {googleHref && (
               <div className="mt-5 space-y-4">
@@ -206,13 +223,11 @@ function LockedCard({ slug, shop, cardId, email, phone, googleHref, gerr }: { sl
                 <OrDivider />
               </div>
             )}
-            <div className={googleHref ? "" : "mt-5"}><SendOpenLink slug={slug} cardId={cardId} maskedEmail={maskEmail(email)} /></div>
+            <div className={googleHref ? "" : "mt-5"}><SendOpenLink slug={slug} cardId={cardId} maskedEmail={maskEmail(email)} quiet={!!phone || !!googleHref} /></div>
           </>
         ) : phone ? null : (
-          <p className="mt-2 text-[15px] leading-[1.55] text-ink-soft">To keep stamps with their owner, a card opens only on the phone that got it. This one has no number or email saved, so open it on that phone, or ask at the counter: staff can find your card by name.</p>
+          <p className={SHEET_TEXT}>To keep stamps with their owner, a card opens only on the phone that got it. This one has no number or email saved, so open it on that phone, or ask at the counter: staff can find your card by name.</p>
         )}
-      </section>
-      <p className="mt-6 text-center text-sm text-ink-muted"><Link href={`/${slug}`} className="underline">{shop.name}</Link></p>
-    </main>
+    </CardSheet>
   );
 }

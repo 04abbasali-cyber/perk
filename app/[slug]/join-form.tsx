@@ -3,12 +3,12 @@
 import { useActionState } from "react";
 import type { Platform } from "@/lib/ua";
 import { AppleWalletBadge, GoogleWalletBadge } from "@/components/wallet-badges";
-import { Input, Select } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { BirthdayFields } from "@/components/birthday-fields";
+import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/label";
 import type { JoinState } from "./actions";
 import { GoogleLink, OrDivider } from "@/components/google-button";
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 type Props = {
   action: (prev: JoinState, formData: FormData) => Promise<JoinState>;
@@ -35,7 +35,7 @@ export function JoinForm({ action, platform, termsLabel, marketingLabel, webOnly
   if (state.sentTo) {
     return (
       <div className="rounded-2xl border border-line bg-white p-5" role="status">
-        <p className="text-[17px] font-semibold tracking-[-0.01em]">You already have a card here</p>
+        <p className="font-heading text-[20px]">You already have a card here</p>
         <p className="mt-1.5 text-[14.5px] leading-[1.55] text-ink-soft">We&rsquo;ve emailed a link to {state.sentTo}. Open it on this phone to get your card back, stamps and all.</p>
       </div>
     );
@@ -67,28 +67,13 @@ export function JoinForm({ action, platform, termsLabel, marketingLabel, webOnly
         </>
       )}
       <Field label="First name" htmlFor="firstName" error={state.errors?.firstName}>
-        <Input id="firstName" name="firstName" autoComplete="given-name" autoCapitalize="words" maxLength={40} defaultValue={v?.firstName} invalid={!!state.errors?.firstName} required />
+        <Input className="h-12" id="firstName" name="firstName" autoComplete="given-name" autoCapitalize="words" maxLength={40} defaultValue={v?.firstName} invalid={!!state.errors?.firstName} required />
       </Field>
       <Field label="Email" htmlFor="email" hint="So you can get your card back if you lose your phone." error={state.errors?.email}>
-        <Input id="email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" defaultValue={v?.email} invalid={!!state.errors?.email} required />
+        <Input className="h-12" id="email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" defaultValue={v?.email} invalid={!!state.errors?.email} required />
       </Field>
 
-      <fieldset className="space-y-1.5">
-        <legend className="mb-1.5 block text-sm font-medium text-ink-soft">
-          Birthday <span className="font-normal text-ink-muted">(optional, for a birthday treat)</span>
-        </legend>
-        <div className="grid grid-cols-[1fr_6.5rem] gap-2.5">
-          <Select name="birthMonth" aria-label="Birthday month" defaultValue={v?.birthMonth ?? ""}>
-            <option value="">Month</option>
-            {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-          </Select>
-          <Select name="birthDay" aria-label="Birthday day" defaultValue={v?.birthDay ?? ""}>
-            <option value="">Day</option>
-            {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
-          </Select>
-        </div>
-        {state.errors?.birthday && <p className="text-sm text-danger">{state.errors.birthday}</p>}
-      </fieldset>
+      <BirthdayFields month={v?.birthMonth} day={v?.birthDay} error={state.errors?.birthday} />
 
       <div className="flex flex-col gap-3 pt-1">
         <label className="flex items-start gap-3 text-[14px] leading-[1.45] text-ink-soft">
@@ -109,15 +94,9 @@ export function JoinForm({ action, platform, termsLabel, marketingLabel, webOnly
 
       <div className="flex flex-col gap-2.5 pt-2">
         {wallets}
-        <button
-          type="submit"
-          name="platform"
-          value="web"
-          disabled={pending}
-          className="flex h-[54px] w-full items-center justify-center rounded-[14px] border border-line bg-white text-[15.5px] font-semibold text-ink transition-colors hover:border-ink-muted hover:bg-surface-muted disabled:opacity-60"
-        >
+<Button type="submit" name="platform" value="web" variant={webOnly ? "ink" : "secondary"} size="lg" disabled={pending} className="h-14 w-full">
           {pending ? "Creating your card…" : "Save as web card"}
-        </button>
+        </Button>
       </div>
     </form>
   );

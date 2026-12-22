@@ -110,8 +110,8 @@
   background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap;
   box-shadow: 0 0 0 1px var(--line), 0 14px 30px -14px rgba(23, 59, 44, 0.45);
 }
-.pl-chip--a { left: -24%; top: 18%; rotate: -3deg; }
-.pl-chip--b { right: -22%; top: 48%; rotate: 4deg; }
+.pl-chip--a { left: -38%; top: 17%; rotate: -3deg; }
+.pl-chip--b { right: -33%; top: 52%; rotate: 4deg; }
 .pl-chip-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--brick); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brick) 20%, transparent); }
 .pl-chip-icon { width: 18px; height: 18px; color: var(--green); }
 .pl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -124,7 +124,7 @@
 .pl-hero-stamp-note { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
 .pl-hero-card .pl-card-inner { transition: transform 0.9s var(--spring); }
 .pl-hero-card[data-done] .pl-card-inner { transform: rotateY(180deg); }
-.pl-hero-card .pl-ink[data-fresh] { animation: pl-stamp-land 0.45s var(--spring) both; }
+.pl-hero-card .pl-ink[data-fresh] { transform-box: fill-box; transform-origin: center !important; animation: pl-stamp-land 0.45s var(--spring) both; }
 @keyframes pl-stamp-land { from { transform: scale(2.2); opacity: 0; } 35% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .pl-hero-card .pl-card-inner { transition: none; }
@@ -142,54 +142,36 @@
 .pl-card { container-type: inline-size; width: 100%; perspective: 1400px; }
 .pl-card-inner { position: relative; transform-style: preserve-3d; }
 .pl-card-face {
-  border-radius: 5.5cqi; overflow: hidden;
-  background: linear-gradient(165deg, var(--mb) 0%, var(--mb-2) 100%);
-  color: var(--mb-cream);
-  padding: 6cqi 6cqi 4.5cqi;
+  border-radius: 5.3cqi; overflow: hidden;
+  background: var(--mb); color: var(--mb-cream);
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
   text-align: left;
 }
-.pl-card-top { display: flex; align-items: center; gap: 3cqi; }
-.pl-card-logo {
-  flex: none; display: inline-grid; place-items: center;
-  width: 11cqi; height: 11cqi; border-radius: 50%;
-  background: var(--mb-cream); color: var(--mb);
-  font-family: var(--display); font-weight: 700; font-size: 3.6cqi; letter-spacing: -0.02em;
-}
-.pl-card-name { flex: 1; font-family: var(--display); font-size: 5.6cqi; font-weight: 600; letter-spacing: -0.01em; }
-.pl-card-count { text-align: right; line-height: 1.05; }
-.pl-card-count small, .pl-card-fields small { display: block; font-size: 2.6cqi; text-transform: uppercase; letter-spacing: 0.12em; opacity: 0.7; font-weight: 600; }
-.pl-card-count b { font-family: var(--mono); font-size: 6.2cqi; font-weight: 600; }
-.pl-stamps {
-  list-style: none; margin: 6cqi 0 0; padding: 4.5cqi;
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 3.2cqi;
-  background: rgba(255, 255, 255, 0.06); border-radius: 4cqi;
-}
-.pl-slot { position: relative; aspect-ratio: 1; border-radius: 50%; border: 0.55cqi dashed rgba(244, 233, 214, 0.38); display: grid; place-items: center; }
-.pl-slot--reward { border-style: solid; border-color: var(--mb-latte); }
-.pl-slot-free { font-size: 2.6cqi; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mb-latte); }
-.pl-ink {
-  position: absolute; inset: -0.6cqi; border-radius: 50%;
-  display: grid; place-items: center;
-  background: var(--mb-latte); color: var(--mb);
-  box-shadow: inset 0 0 0 0.7cqi rgba(62, 42, 32, 0.22), inset 0 0 0 1.6cqi var(--mb-latte), inset 0 0 0 1.9cqi rgba(62, 42, 32, 0.25);
-  opacity: 0;
-}
+/* Laid out like the real pass: name and count, the art edge to edge, reward and what's left, then the code. */
+.pl-card-top { display: flex; align-items: center; gap: 2.7cqi; padding: 3.4cqi 4.3cqi 2.6cqi; }
+.pl-card-mark { height: 10.7cqi; }
+.pl-card-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 4.8cqi; font-weight: 500; }
+.pl-card-count { text-align: right; line-height: 1.1; }
+.pl-card-count small, .pl-card-fields small { display: block; font-size: 2.8cqi; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; color: var(--pl-label); }
+.pl-card-count b { font-size: 5.6cqi; font-weight: 400; }
+.pl-strip { display: block; width: 100%; height: auto; }
+/* GSAP moves these by SVG coordinates, so only the CSS-animated one gets its own transform box. */
+.pl-ink { opacity: 0; }
 .pl-ink[data-on] { opacity: 1; }
-.pl-ink svg { width: 55%; height: 55%; }
-.pl-slot--reward .pl-ink { background: var(--mb-cream); }
-.pl-card-fields { display: grid; grid-template-columns: 1fr auto; gap: 4cqi; margin-top: 5cqi; }
-.pl-card-fields b { display: block; font-size: 4.4cqi; font-weight: 600; margin-top: 0.6cqi; }
+.pl-card-fields { display: grid; grid-template-columns: 1fr auto; gap: 4cqi; padding: 2.6cqi 4.3cqi 0; }
+.pl-card-fields b { display: block; font-size: 4.4cqi; font-weight: 400; margin-top: 0.4cqi; }
 .pl-card-fields div:last-child { text-align: right; }
-.pl-card-qr { margin: 5cqi auto 0; width: 30cqi; padding: 2cqi; border-radius: 3cqi; background: #fff; }
+.pl-card-qr { margin: 4.6cqi auto 5cqi; width: 32cqi; padding: 2.4cqi; border-radius: 4cqi; background: #fff; }
 .pl-card-qr svg { display: block; width: 100%; height: auto; }
-.pl-card-issuer { margin: 3.5cqi 0 0; text-align: center; font-size: 2.6cqi; letter-spacing: 0.06em; opacity: 0.55; }
+/* Maple & Bean's cup, where its logo appears around the page. */
+.pl-card-logo { display: inline-grid; place-items: center; border-radius: 50%; }
+.pl-card-logo svg, .pl-poster-logo svg, .pl-notif-icon svg, .pl-walk-card-mark svg, .pl-walk-n-icon svg { width: 62%; height: 62%; }
 .pl-card-back {
   position: absolute; inset: 0;
   transform: rotateY(180deg);
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2.5cqi;
   padding: 9cqi 8cqi;
-  background: radial-gradient(120% 90% at 85% 10%, #6a4532 0%, var(--mb) 45%, var(--mb-2) 100%);
+  background: radial-gradient(120% 90% at 85% 10%, color-mix(in srgb, var(--mb), #fff 18%) 0%, var(--mb) 45%, color-mix(in srgb, var(--mb), #000 25%) 100%);
 }
 .pl-back-kicker { margin: 4cqi 0 0; font-family: var(--mono); font-size: 3.4cqi; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mb-latte); }
 .pl-back-title { margin: 0; font-family: var(--display); font-size: 12.5cqi; line-height: 0.95; letter-spacing: -0.03em; font-weight: 500; }

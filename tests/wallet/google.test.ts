@@ -11,8 +11,15 @@ describe("google wallet builders", () => {
     const c = buildLoyaltyClass(shop, "3388000000000000000", "https://perk.app");
     expect(c.id).toBe("3388000000000000000.shop-1");
     expect(c.programName).toBe("Café");
-    expect(c.programLogo.sourceUri.uri).toBe("https://perk.app/pass/logo@3x.png");
+    expect(c.programLogo.sourceUri.uri).toMatch(/^https:\/\/perk\.app\/cafe\/logo\?v=\d+-r\d+$/);
     expect(c.hexBackgroundColor).toBe("#c96a2b");
+    const rows = c.classTemplateInfo.cardTemplateOverride.cardRowTemplateInfos;
+    expect(rows).toHaveLength(2);
+    // Every slot on the front has to exist on the card itself, or Google leaves a hole.
+    const ids = [...JSON.stringify(rows).matchAll(/textModulesData\['(\w+)'\]/g)].map((m) => m[1]);
+    const have = buildLoyaltyObject(shop, card, "ISS", "https://perk.app").textModulesData.map((t) => t.id);
+    expect(ids).toEqual(["stamps", "togo", "ready", "reward"]);
+    for (const id of ids) expect(have).toContain(id);
   });
   it("object", () => {
     const o = buildLoyaltyObject(shop, card, "ISS", "https://perk.app");
@@ -20,7 +27,13 @@ describe("google wallet builders", () => {
     expect(o.classId).toBe("ISS.shop-1");
     expect(o.loyaltyPoints.balance.string).toBe("3 / 10");
     expect(o.secondaryLoyaltyPoints.balance.int).toBe(1);
-    expect(o.textModulesData).toEqual([{ id: "reward", header: "Reward", body: "10 stamps: Free coffee" }, { id: "ready", header: "Ready to redeem", body: "Free coffee" }]);
+    expect(o.textModulesData).toEqual([
+      { id: "ready", header: "Ready to redeem", body: "Free coffee" },
+      { id: "stamps", header: "Stamps", body: "3 / 10" },
+      { id: "togo", header: "To go", body: "7 stamps" },
+      { id: "reward", header: "Reward", body: "Free coffee" },
+      { id: "how", header: "How it works", body: "10 stamps: Free coffee. Show this card at the counter." },
+    ]);
     expect(o.barcode).toMatchObject({ type: "QR_CODE", alternateText: "ABCD2345" });
     expect(o.barcode.value).toMatch(/^PL1\.ABCD2345\./);
     expect(o.accountName).toBe("Member");

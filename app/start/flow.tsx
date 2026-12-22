@@ -64,6 +64,7 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = 
   const slug = slugTouched ? manualSlug : slugify(design.name);
   const [mode, setMode] = useState<StampMode>(initial.mode);
   const [nameError, setNameError] = useState<string | null>(null);
+  const [attention, setAttention] = useState(0);
   const [slugCheck, setSlugCheck] = useState<SlugCheck & { for: string } | null>(null);
 
   const [draftState, saveAction, saving] = useActionState<FlowState, FormData>(saveDraftAndSendLink, {});
@@ -117,7 +118,7 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = 
   };
   const next = () => {
     if (step === 0) {
-      if (design.name.trim().length < 2) { setNameError("Add your café's name to continue."); return; }
+      if (design.name.trim().length < 2) { setNameError("Add your café's name to continue."); setAttention((n) => n + 1); return; }
       setNameError(null);
     }
     if (step === 1 && (slug.length < 3 || slugStatus?.ok === false)) return;
@@ -166,11 +167,11 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = 
 
       <div className="mt-8">
         {step === 0 && (
-          <CardDesigner value={design} onChange={(d) => { setDesign(d); if (nameError && d.name.trim().length >= 2) setNameError(null); }} errors={{ ...pick(errors, ["brandColor", "stampsRequired", "rewardText", "welcomeStamps"]), name: nameError ?? errors.name }} minStamps={5} maxStamps={20} />
+          <CardDesigner value={design} onChange={(d) => { setDesign(d); if (nameError && d.name.trim().length >= 2) setNameError(null); }} errors={{ ...pick(errors, ["brandColor", "stampsRequired", "rewardText", "welcomeStamps"]), name: nameError ?? errors.name }} minStamps={5} maxStamps={20} attention={attention} />
         )}
 
         {step === 1 && (
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] lg:gap-12">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] lg:gap-12">
             <div className="space-y-8">
               <div className="space-y-3">
                 <label htmlFor="slug" className="block text-sm font-semibold">Your card&rsquo;s link</label>
@@ -197,7 +198,7 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = 
         )}
 
         {step === 2 && (
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] lg:gap-12">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] lg:gap-12">
             <div className="order-2 lg:order-1">
               <dl className="divide-y divide-line rounded-2xl border border-line bg-paper">
                 <Summary label="Café" value={design.name} onEdit={() => go(0)} />
@@ -253,16 +254,16 @@ function pick<T extends Record<string, string>>(o: T, keys: string[]): Partial<T
   return Object.fromEntries(Object.entries(o).filter(([k]) => keys.includes(k))) as Partial<T>;
 }
 
+/** Three strokes, one per step, with the words always there (a bare number says nothing on a phone). */
 function Progress({ step, onJump }: { step: number; onJump: (n: number) => void }) {
   return (
-    <ol className="mt-8 flex items-center gap-2 text-sm" aria-label="Progress">
+    <ol className="mt-7 grid max-w-xl grid-cols-3 gap-2" aria-label="Progress">
       {STEPS.map((s, i) => (
-        <li key={s} className="flex flex-1 items-center gap-2 sm:flex-none">
-          <button type="button" onClick={() => onJump(i)} disabled={i >= step} aria-current={i === step ? "step" : undefined} className={`flex items-center gap-2 disabled:cursor-default ${i <= step ? "text-ink" : "text-ink-muted"}`}>
-            <span className={`grid h-7 w-7 flex-none place-items-center rounded-full text-xs font-semibold ${i < step ? "bg-accent text-accent-ink" : i === step ? "border-2 border-accent text-accent" : "border border-line text-ink-muted"}`}>{i < step ? "✓" : i + 1}</span>
-            <span className={`hidden sm:inline ${i === step ? "font-medium" : ""}`}>{s}</span>
+        <li key={s}>
+          <button type="button" onClick={() => onJump(i)} disabled={i >= step} aria-current={i === step ? "step" : undefined} className="group block w-full py-2 text-left disabled:cursor-default">
+            <span aria-hidden className="block h-1 overflow-hidden rounded-full bg-line"><span className={`block h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-out ${i <= step ? "scale-x-100" : "scale-x-0"}`} /></span>
+            <span className={`mt-2 block text-[14px] ${i === step ? "font-semibold text-accent" : i < step ? "text-ink-soft group-hover:underline" : "text-ink-muted"}`}>{s}{i < step && <span className="sr-only"> (done)</span>}</span>
           </button>
-          {i < STEPS.length - 1 && <span aria-hidden className={`h-px flex-1 sm:w-10 ${i < step ? "bg-accent" : "bg-line"}`} />}
         </li>
       ))}
     </ol>
@@ -271,7 +272,7 @@ function Progress({ step, onJump }: { step: number; onJump: (n: number) => void 
 
 function StepHead({ title, sub }: { title: string; sub: string }) {
   return (
-    <div className="mt-8 max-w-2xl">
+    <div className="mt-6 max-w-2xl">
       <h1 className="text-[clamp(1.9rem,4vw,2.8rem)] leading-[1.05] text-accent">{title}</h1>
       <p className="mt-2 text-lg text-ink-soft">{sub}</p>
     </div>

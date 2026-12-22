@@ -22,7 +22,7 @@ export function LoginForm({ authError, autoFocus = true }: { authError?: string;
   return (
     <form action={action} className="space-y-4">
       <Field label="Email" htmlFor="email" error={error}>
-        <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@yourcafe.com" required autoFocus={autoFocus} invalid={!!error} />
+        <Input className="h-12" id="email" name="email" type="email" autoComplete="email" placeholder="you@yourcafe.com" required autoFocus={autoFocus} invalid={!!error} />
       </Field>
       <Button type="submit" size="lg" className="w-full" loading={pending}>
         Email me a sign-in link

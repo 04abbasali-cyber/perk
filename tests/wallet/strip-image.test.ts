@@ -1,41 +1,55 @@
 import { describe, it, expect } from "vitest";
 import sharp from "sharp";
 import { Resvg } from "@resvg/resvg-js";
-import { renderCardArtSvg, resolveStampInk, PANEL_PAPER } from "@/lib/card-art";
+import { HERO_H, HERO_W, layoutSlots, renderBadgeSvg, renderCardArtSvg, resolveStampInk, PANEL_PAPER, STRIP_H, STRIP_W } from "@/lib/card-art";
 import { renderCardArtPng, type ArtShop } from "@/lib/wallet/strip-image";
 import { CARD_PATTERNS, STAMP_LOOKS, STAMP_STYLES } from "@/lib/db/schema";
 
 const base = { brandColor: "#3e2a20", pattern: "none", stampLook: "classic", stampStyle: "check", stamps: 3, total: 10 } as const;
-const centres = (svg: string) => [...svg.matchAll(/<circle cx="([0-9.]+)" cy="([0-9.]+)" r="([0-9.]+)"/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+const states = (svg: string) => [...svg.matchAll(/data-slot="(\d+)" data-state="(\w+)"/g)].map((m) => m[2]);
+const strip = (total: number, look: "classic" | "floating" = "classic") => layoutSlots(total, look, STRIP_W, STRIP_H);
+const rowsOf = (slots: { x: number; y: number }[]) => [...new Set(slots.map((s) => s.y.toFixed(1)))].map((y) => slots.filter((s) => s.y.toFixed(1) === y).length);
 
 describe("card art", () => {
-  it("draws a paper panel and one stamp per slot, filling the earned ones", () => {
+  it("draws a paper panel and one stamp per slot, ending on the reward", () => {
     const svg = renderCardArtSvg(base);
     expect(svg).toContain(`fill="${PANEL_PAPER.classic}"`);
-    expect(centres(svg)).toHaveLength(10);
-    expect(svg.match(/<circle[^>]*fill="#3e2a20"\/>/g)).toHaveLength(3);
+    expect(states(svg)).toEqual(["on", "on", "on", "off", "off", "off", "off", "off", "off", "goal"]);
   });
 
-  it("wraps 10 stamps into two rows of five and 30 into three rows", () => {
-    const ten = centres(renderCardArtSvg({ ...base, stamps: 0 }));
-    expect(new Set(ten.map((c) => c.x)).size).toBe(5);
-    expect(new Set(ten.map((c) => c.y)).size).toBe(2);
-    const thirty = centres(renderCardArtSvg({ ...base, stamps: 0, total: 30 }));
-    expect(thirty).toHaveLength(30);
-    expect(new Set(thirty.map((c) => c.y)).size).toBe(3);
+  it("is Apple's strip shape unless told otherwise", () => {
+    expect(renderCardArtSvg(base)).toContain('width="375" height="144"');
   });
 
-  it("puts six or fewer stamps on one row", () => {
-    const six = centres(renderCardArtSvg({ ...base, total: 6 }));
-    expect(new Set(six.map((c) => c.y)).size).toBe(1);
+  it("lays the strip out in one, two or three rows", () => {
+    expect(rowsOf(strip(6).slots)).toEqual([6]);
+    expect(rowsOf(strip(10).slots)).toEqual([5, 5]);
+    expect(rowsOf(strip(13).slots)).toEqual([5, 4, 4]);
+    expect(rowsOf(strip(30).slots)).toEqual([10, 10, 10]);
   });
 
-  it("rings bonus-reward slots", () => {
-    const svg = renderCardArtSvg({ ...base, milestones: [5] });
-    expect(centres(svg)).toHaveLength(11);
+  it("uses the height of Google's hero for bigger stamps", () => {
+    const hero = layoutSlots(10, "classic", HERO_W, HERO_H);
+    expect(rowsOf(hero.slots)).toEqual([4, 3, 3]);
+    expect(hero.r / HERO_W).toBeGreaterThan(strip(10).r / STRIP_W);
   });
 
-  it("drops the panel in the bold look and keeps stamps legible on the card colour", () => {
+  it("keeps every stamp on the picture and off its neighbours, at any count", () => {
+    for (const [W, H] of [[STRIP_W, STRIP_H], [HERO_W, HERO_H]]) for (const look of STAMP_LOOKS) for (let total = 3; total <= 30; total++) {
+      const { slots, r } = layoutSlots(total, look, W, H);
+      expect(slots).toHaveLength(total);
+      slots.forEach((a, i) => {
+        expect(Math.min(a.x - r, a.y - r, W - a.x - r, H - a.y - r), `${look} ${total}`).toBeGreaterThan(0);
+        for (const b of slots.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y), `${look} ${total}`).toBeGreaterThan(r * 2);
+      });
+    }
+  });
+
+  it("marks bonus-reward slots like the last one", () => {
+    expect(states(renderCardArtSvg({ ...base, milestones: [5] })).filter((s) => s === "goal")).toHaveLength(2);
+  });
+
+  it("puts stamps straight on the art in the bold look", () => {
     const svg = renderCardArtSvg({ ...base, stampLook: "floating" });
     expect(svg).not.toContain(PANEL_PAPER.classic);
     expect(resolveStampInk({ brandColor: "#3e2a20", stampLook: "floating", stampColor: null })).toBe("#ffffff");
@@ -55,14 +69,13 @@ describe("card art", () => {
 
   it("puts the café's own image in each stamp", () => {
     const svg = renderCardArtSvg({ ...base, stamps: 3, total: 8, stampImageHref: "https://x.test/stamp.png" });
-    // 3 collected stamps plus the faint hint in the last slot.
-    expect(svg.match(/href="https:\/\/x.test\/stamp.png"/g)).toHaveLength(4);
+    expect(svg.match(/href="https:\/\/x.test\/stamp.png"/g)).toHaveLength(3);
     expect(svg).toContain("<clipPath");
   });
 
   it("darkens or tints a photo by mood", () => {
     const photo = { ...base, coverHref: "https://x.test/a.jpg" };
-    expect(renderCardArtSvg({ ...photo, stampLook: "classic", photoMood: "natural" })).not.toContain('fill="#000"');
+    expect(renderCardArtSvg({ ...photo, stampLook: "classic", photoMood: "natural" })).not.toContain('height="144" fill="#000"');
     expect(renderCardArtSvg({ ...photo, stampLook: "classic", photoMood: "moody" })).toContain('fill="#000" fill-opacity="0.4"');
     expect(renderCardArtSvg({ ...photo, photoMood: "tinted" })).toContain(`fill="${base.brandColor}" fill-opacity="0.58"`);
   });
@@ -72,6 +85,11 @@ describe("card art", () => {
     const svg = renderCardArtSvg({ ...base, stamps: 5, total: 10, stampImageHref: `data:image/png;base64,${dot.toString("base64")}` });
     const png = new Resvg(svg).render().asPng();
     expect(png.length).toBeGreaterThan(1000);
+  });
+
+  it("stands in for a missing logo with the café's stamp", () => {
+    expect(renderBadgeSvg({ brandColor: "#3e2a20", stampStyle: "cup" })).not.toContain("<rect");
+    expect(renderBadgeSvg({ brandColor: "#3e2a20", stampStyle: "cup" }, { shape: "tile" })).toContain('<rect width="100" height="100" fill="#3e2a20"/>');
   });
 
   it("only animates in the preview", () => {

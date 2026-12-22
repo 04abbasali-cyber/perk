@@ -56,6 +56,18 @@ export function applyStamp(state: StampState, shop: TierShop): StampStep {
   return { stamps: isFinal ? 0 : stamps, pendingRewards: [...state.pendingRewards, hit.reward], earned: hit.reward };
 }
 
+/** The reward this card is working towards, and how many stamps are left to it. */
+export function nextReward(stamps: number, shop: TierShop): { reward: string; left: number } {
+  const tiers = rewardTiers(shop);
+  const next = tiers.find((t) => t.stamps > stamps) ?? tiers[tiers.length - 1];
+  return { reward: next.reward, left: Math.max(0, next.stamps - stamps) };
+}
+
+/** "7 stamps", "1 stamp". */
+export function stampsLabel(n: number): string {
+  return `${n} ${n === 1 ? "stamp" : "stamps"}`;
+}
+
 /** One line under the stamp grid: what happens next for this card. */
 export function statusLine(stamps: number, pending: string[], tiers: RewardTier[]): string {
   if (pending.length > 0 && stamps === 0) return `Reward ready: ${pending[pending.length - 1]}. Claim it at the counter.`;

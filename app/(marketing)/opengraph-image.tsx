@@ -1,6 +1,9 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { mutedOn } from "@/lib/color";
+import { renderCardArtPng } from "@/lib/wallet/strip-image";
+import { exampleCafe } from "./wallet-card";
 
 export const alt = "Punchline: every tenth coffee is the punchline. A café stamp card in Apple and Google Wallet.";
 export const size = { width: 1200, height: 630 };
@@ -41,21 +44,24 @@ export default async function Image() {
     font("instrument-sans-latin-500-normal.woff"),
   ]);
   const stamps = 7;
+  const design = exampleCafe("maple");
+  const art = `data:image/png;base64,${(await renderCardArtPng({ ...design, rewardTiers: [] }, stamps, { scale: 3 })).toString("base64")}`;
+  const label = { fontSize: 14, letterSpacing: 1.4, color: mutedOn(design.brandColor) };
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", background: PAPER, color: INK, fontFamily: "Instrument Sans", padding: "64px 72px" }}>
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 640 }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", background: PAPER, color: INK, fontFamily: "Instrument Sans", padding: "64px 64px 64px 72px" }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 610 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14, color: GREEN }}>
             <Mark size={52} color={GREEN} bg={PAPER} />
             <span style={{ fontFamily: "Fraunces", fontSize: 38, letterSpacing: -0.5 }}>Punchline</span>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", fontFamily: "Fraunces", fontSize: 76, lineHeight: 1.02, letterSpacing: -2, color: GREEN }}>
+          <div style={{ display: "flex", flexDirection: "column", fontFamily: "Fraunces", fontSize: 69, lineHeight: 1.04, letterSpacing: -2, whiteSpace: "nowrap", color: GREEN }}>
             <span>Every tenth coffee</span>
             <span style={{ display: "flex" }}>
               is the&nbsp;
               <span style={{ display: "flex", position: "relative", fontStyle: "italic" }}>
                 punchline.
-                <span style={{ position: "absolute", left: 2, right: 18, top: 82, height: 7, borderRadius: 99, background: BRICK, transform: "rotate(-3deg)" }} />
+                <span style={{ position: "absolute", left: 2, right: 18, top: 75, height: 7, borderRadius: 99, background: BRICK, transform: "rotate(-3deg)" }} />
               </span>
             </span>
           </div>
@@ -63,24 +69,17 @@ export default async function Image() {
         </div>
 
         <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "flex-end" }}>
-          <div style={{ display: "flex", flexDirection: "column", width: 400, height: 400, borderRadius: 28, background: "#3e2a20", color: "#f4e9d6", padding: 30, transform: "rotate(4deg)", boxShadow: "0 30px 60px rgba(24,41,31,0.25)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 54, height: 54, borderRadius: 14, background: "#e6c393", color: "#3e2a20", fontFamily: "Fraunces", fontSize: 20 }}>M&amp;B</div>
-              <div style={{ display: "flex", flexDirection: "column" }}>
-                <span style={{ fontFamily: "Fraunces", fontSize: 28 }}>Maple &amp; Bean</span>
-                <span style={{ fontSize: 16, opacity: 0.7 }}>{stamps} of 10 stamps</span>
-              </div>
+          <div style={{ display: "flex", flexDirection: "column", width: 440, borderRadius: 24, overflow: "hidden", background: design.brandColor, color: "#fff", transform: "rotate(4deg)", boxShadow: "0 30px 60px rgba(24,41,31,0.25)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "20px 24px 14px" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 54, height: 54, borderRadius: 99, background: "#fdfbf6" }}><Cup color={design.brandColor} /></div>
+              <span style={{ display: "flex", flex: 1, fontSize: 27 }}>{design.name}</span>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}><span style={label}>STAMPS</span><span style={{ fontSize: 28 }}>{stamps}/10</span></div>
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 34 }}>
-              {Array.from({ length: 10 }, (_, i) => (
-                <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 56, height: 56, borderRadius: 99, border: i < stamps ? "none" : "2px dashed rgba(244,233,214,0.45)", background: i < stamps ? "#e6c393" : "transparent", fontSize: 12 }}>
-                  {i < stamps ? <Cup color="#3e2a20" /> : i === 9 ? "Free" : ""}
-                </div>
-              ))}
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: "auto", fontSize: 16 }}>
-              <div style={{ display: "flex", flexDirection: "column" }}><span style={{ opacity: 0.6, fontSize: 13, letterSpacing: 1.5 }}>REWARD</span><span>Any drink, on us</span></div>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}><span style={{ opacity: 0.6, fontSize: 13, letterSpacing: 1.5 }}>MEMBER</span><span>Maya</span></div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={art} width={440} height={169} alt="" />
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "14px 24px 26px", fontSize: 23 }}>
+              <div style={{ display: "flex", flexDirection: "column" }}><span style={label}>REWARD</span><span>{design.rewardText}</span></div>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}><span style={label}>TO GO</span><span>{10 - stamps} stamps</span></div>
             </div>
           </div>
         </div>

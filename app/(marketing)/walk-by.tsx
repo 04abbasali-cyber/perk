@@ -1,3 +1,4 @@
+import { CupGlyph } from "./wallet-card";
 /**
  * "A walk past the café": a little street map where a regular walks by, gets the optional nearby
  * reminder, steps in, gets stamped, and earns the free drink. Server-rendered in its final state so it
@@ -51,7 +52,7 @@ export function WalkBy() {
       </svg>
 
       <div className="pl-walk-card" data-walk-card>
-        <span className="pl-walk-card-mark">M&amp;B</span>
+        <span className="pl-walk-card-mark"><CupGlyph /></span>
         <span className="pl-walk-card-text">
           <span className="pl-walk-card-before" data-walk-before>Maya&rsquo;s card · 9/10</span>
           <span className="pl-walk-card-after" data-walk-after>Free drink ready</span>
@@ -70,7 +71,7 @@ export function WalkBy() {
 function Banner({ data, tag, tagNote, time, body, accent = false }: { data: string; tag: string; tagNote?: string; time: string; body: string; accent?: boolean }) {
   return (
     <li className={`pl-walk-n${accent ? " pl-walk-n--accent" : ""}`} data-walk-n={data}>
-      <span className="pl-walk-n-icon" aria-hidden>M&amp;B</span>
+      <span className="pl-walk-n-icon" aria-hidden><CupGlyph /></span>
       <span className="pl-walk-n-body">
         <span className="pl-walk-n-head">
           <b>{tag}</b>

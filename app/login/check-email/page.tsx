@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { AuthShell } from "@/components/auth-shell";
 import { getEnv } from "@/lib/env";
 import { emailSender } from "@/lib/email/send";
 
@@ -12,15 +14,11 @@ export default function CheckEmailPage() {
   const env = getEnv();
   const sender = emailSender(env) === "smtp" && env.SMTP_USER ? env.SMTP_USER : senderAddress(env.AUTH_EMAIL_FROM);
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-16">
-      <div className="w-full max-w-sm text-center">
-        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-accent-soft text-2xl" aria-hidden>✉️</div>
-        <h1 className="text-2xl font-semibold tracking-tight">Check your inbox</h1>
-        <p className="mt-2 text-ink-soft">We sent you a sign-in link. It works once and expires in 24 hours. You can close this tab.</p>
-        <p className="mt-4 text-sm text-ink-muted">
-          Not there after a minute? Check your spam or Promotions folder and mark it &ldquo;not spam&rdquo;. It comes from <span className="whitespace-nowrap font-medium text-ink-soft">{sender}</span>.
-        </p>
-      </div>
-    </main>
+    <AuthShell title="Check your inbox" lede="We sent you a sign-in link. It works once and lasts 24 hours. You can close this tab.">
+      <p className="border-t border-line pt-5 text-[15px] leading-[1.55] text-ink-soft">
+        Not there after a minute? Look in spam or Promotions for an email from <span className="font-medium text-ink [overflow-wrap:anywhere]">{sender}</span>, and mark it &ldquo;not spam&rdquo;.
+      </p>
+      <Link href="/login" className="mt-5 inline-block text-[15px] font-medium text-accent underline underline-offset-4">Send it again, or use another email</Link>
+    </AuthShell>
   );
 }

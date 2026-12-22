@@ -1,53 +1,59 @@
 import type { CSSProperties } from "react";
+import { CafeMark } from "@/components/stamp-card";
+import { StampIcon } from "@/components/stamp-grid";
+import { renderCardArtLayers, STRIP_H, STRIP_W } from "@/lib/card-art";
+import { PRESETS, presetDesign, type CardDesign } from "@/lib/card-design";
+import { mutedOn, readableOn } from "@/lib/color";
+import { stampsLabel } from "@/lib/domain/tiers";
 
 /**
- * A Maple & Bean wallet pass, drawn in HTML so the landing page can stamp it live.
- * The café's colours, not ours: Punchline only signs the bottom edge, as on a real pass.
+ * An example café's pass, laid out and drawn like the real thing (same art as the wallet passes), but sized
+ * by its container and with every stamp its own element, so the landing page can stamp it live.
  */
 
-const STAMP_TILT = [-8, 5, -3, 9, -6, 4, -10, 7, -4, 0];
+/** One of the example cafés, ready to draw. */
+export function exampleCafe(key: string): CardDesign {
+  return { ...presetDesign(key)!, name: PRESETS[key].name };
+}
 
-export type CardTheme = { name: string; initials: string; reward: string; bg: string; bg2: string; text: string; ink: string };
+export const MAPLE = exampleCafe("maple");
 
-export const MAPLE: CardTheme = { name: "Maple & Bean", initials: "M&B", reward: "Any drink, on us", bg: "#3e2a20", bg2: "#2f1f17", text: "#f4e9d6", ink: "#e6c393" };
-
-export function WalletCard({ stamps, member = "Maya", id, flip = false, theme = MAPLE, fresh }: { stamps: number; member?: string; id?: string; flip?: boolean; theme?: CardTheme; /** A stamp that just landed, for CSS to animate. */ fresh?: number }) {
-  const vars = { "--mb": theme.bg, "--mb-2": theme.bg2, "--mb-cream": theme.text, "--mb-latte": theme.ink } as CSSProperties;
+export function WalletCard({ stamps, id, flip = false, design = MAPLE, fresh }: { stamps: number; id?: string; flip?: boolean; design?: CardDesign; /** A stamp that just landed, for CSS to animate. */ fresh?: number }) {
+  const total = design.stampsRequired;
+  const art = { ...design, total, idPrefix: `wc-${id ?? design.stampStyle}-${design.brandColor.slice(1)}` };
+  const empty = renderCardArtLayers({ ...art, stamps: 0 });
+  const full = renderCardArtLayers({ ...art, stamps: total });
+  const vars = { "--mb": design.brandColor, "--mb-cream": readableOn(design.brandColor), "--pl-label": mutedOn(design.brandColor) } as CSSProperties;
   return (
-    <div className="pl-card" style={vars} data-card={id} aria-label={`Example ${theme.name} stamp card with ${stamps} of 10 stamps`} role="img">
+    <div className="pl-card" style={vars} data-card={id} aria-label={`Example ${design.name} stamp card with ${stamps} of ${total} stamps`} role="img">
       <div className="pl-card-inner" data-card-inner>
         <div className="pl-card-face pl-card-front">
           <div className="pl-card-top">
-            <span className="pl-card-logo" aria-hidden>{theme.initials}</span>
-            <span className="pl-card-name">{theme.name}</span>
+            <CafeMark shop={design} className="pl-card-mark" />
+            <span className="pl-card-name">{design.name}</span>
             <span className="pl-card-count">
               <small>Stamps</small>
-              <b><span data-count>{stamps}</span>/10</b>
+              <b><span data-count>{stamps}</span>/{total}</b>
             </span>
           </div>
-          <ol className="pl-stamps" aria-hidden>
-            {STAMP_TILT.map((tilt, i) => (
-              <li key={i} className={i === 9 ? "pl-slot pl-slot--reward" : "pl-slot"}>
-                {i === 9 ? <span className="pl-slot-free">Free</span> : null}
-                <span className="pl-ink" data-stamp={i} data-on={i < stamps ? "" : undefined} data-fresh={i === fresh ? "" : undefined} style={{ rotate: `${tilt}deg` }}>
-                  <CupGlyph />
-                </span>
-              </li>
+          <svg className="pl-strip" viewBox={`0 0 ${STRIP_W} ${STRIP_H}`} aria-hidden>
+            <g dangerouslySetInnerHTML={{ __html: empty.base + empty.cells.join("") }} />
+            {full.cells.map((cell, i) => (
+              <g key={i} className="pl-ink" data-stamp={i} data-on={i < stamps ? "" : undefined} data-fresh={i === fresh ? "" : undefined} dangerouslySetInnerHTML={{ __html: cell }} />
             ))}
-          </ol>
+          </svg>
           <div className="pl-card-fields">
-            <div><small>Reward</small><b>{theme.reward}</b></div>
-            <div><small>Member</small><b>{member}</b></div>
+            <div><small>Reward</small><b>{design.rewardText}</b></div>
+            <div><small>To go</small><b data-togo>{stampsLabel(total - stamps)}</b></div>
           </div>
           <div className="pl-card-qr">
             <FakeQr seed={7} />
           </div>
-          <p className="pl-card-issuer">Issued by Punchline</p>
         </div>
         {flip ? (
           <div className="pl-card-face pl-card-back" aria-hidden>
-            <span className="pl-card-logo">{theme.initials}</span>
-            <p className="pl-back-kicker">10 of 10</p>
+            <CafeMark shop={design} className="pl-card-mark" />
+            <p className="pl-back-kicker">{total} of {total}</p>
             <p className="pl-back-title">Free drink ready.</p>
             <p className="pl-back-body">Show this card at the counter. Your next card starts right after.</p>
             <span className="pl-back-seal"><CupGlyph /></span>
@@ -58,14 +64,9 @@ export function WalletCard({ stamps, member = "Maya", id, flip = false, theme = 
   );
 }
 
+/** Maple & Bean's mark wherever its logo shows up on the page. */
 export function CupGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden>
-      <path d="M5 9h11v4.5a5.5 5.5 0 0 1-11 0z" fill="currentColor" />
-      <path d="M16 10.5h1.6a2.4 2.4 0 0 1 0 4.8H16" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M8 3.5c-.8 1 .8 1.8 0 3M11.5 3.5c-.8 1 .8 1.8 0 3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
+  return <StampIcon style="cup" />;
 }
 
 /** Looks like a QR code, deliberately is not one (deterministic noise + finder squares). */

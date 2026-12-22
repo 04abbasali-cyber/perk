@@ -71,7 +71,7 @@ export const INKS: { name: string; hex: string }[] = [
 ];
 
 export const PATTERN_LABELS: Record<CardPattern, string> = {
-  none: "Plain", dots: "Polka", stripes: "Awning", gingham: "Gingham", waves: "Waves", terrazzo: "Terrazzo", beans: "Beans", confetti: "Confetti",
+  none: "Plain", dots: "Polka", stripes: "Awning", gingham: "Gingham", waves: "Waves", terrazzo: "Terrazzo", beans: "Beans", confetti: "Confetti", sunburst: "Sunburst", scallops: "Scallops", checker: "Checker",
 };
 
 export const PHOTO_MOOD_LABELS: Record<PhotoMood, { name: string; hint: string }> = {
@@ -81,8 +81,9 @@ export const PHOTO_MOOD_LABELS: Record<PhotoMood, { name: string; hint: string }
 };
 
 export const STAMP_LOOK_LABELS: Record<StampLook, { name: string; hint: string }> = {
-  classic: { name: "Classic", hint: "Neat stamps on a paper card" },
+  classic: { name: "Classic", hint: "Enamel stamps on a ticket" },
   inked: { name: "Inked", hint: "Like a real rubber stamp" },
+  punched: { name: "Punched", hint: "Holes through a paper card" },
   floating: { name: "Bold", hint: "Stamps right on your art" },
 };
 
@@ -92,13 +93,13 @@ export const STAMP_LOOK_LABELS: Record<StampLook, { name: string; hint: string }
  */
 export const LOOKS: { key: string; name: string; look: CardLook }[] = [
   { key: "espresso", name: "Espresso bar", look: { brandColor: "#3e2a20", pattern: "beans", stampStyle: "cup", stampLook: "classic", stampColor: null } },
+  { key: "punch", name: "Punch card", look: { brandColor: "#1f4d3a", pattern: "scallops", stampStyle: "cup", stampLook: "punched", stampColor: null } },
   { key: "bakery", name: "Corner bakery", look: { brandColor: "#a84b5c", pattern: "gingham", stampStyle: "croissant", stampLook: "inked", stampColor: null } },
   { key: "matcha", name: "Matcha bar", look: { brandColor: "#3f5a2f", pattern: "waves", stampStyle: "leaf", stampLook: "floating", stampColor: "#f7f2e9" } },
   { key: "night", name: "Night owl", look: { brandColor: "#1d1e22", pattern: "dots", stampStyle: "moon", stampLook: "floating", stampColor: "#d49a2a" } },
-  { key: "seaside", name: "Seaside", look: { brandColor: "#24506b", pattern: "stripes", stampStyle: "sun", stampLook: "classic", stampColor: null } },
+  { key: "seaside", name: "Seaside", look: { brandColor: "#24506b", pattern: "sunburst", stampStyle: "sun", stampLook: "classic", stampColor: null } },
   { key: "sweet", name: "Sweet spot", look: { brandColor: "#5b2a4a", pattern: "confetti", stampStyle: "icecream", stampLook: "floating", stampColor: "#e8a39a" } },
-  { key: "terrazzo", name: "Terrazzo", look: { brandColor: "#a5462a", pattern: "terrazzo", stampStyle: "donut", stampLook: "inked", stampColor: null } },
-  { key: "classic", name: "Simply classic", look: { brandColor: "#1f4d3a", pattern: "none", stampStyle: "check", stampLook: "classic", stampColor: null } },
+  { key: "diner", name: "Retro diner", look: { brandColor: "#a5462a", pattern: "checker", stampStyle: "donut", stampLook: "inked", stampColor: null } },
 ];
 
 export function lookOf(d: CardDesign): CardLook {
@@ -117,8 +118,8 @@ export const PRESETS: Record<string, Omit<CardDesign, keyof DesignImages> & { in
   moss: { name: "Moss Matcha", initials: "MM", brandColor: "#3f5a2f", stampStyle: "leaf", pattern: "waves", stampLook: "floating", stampColor: "#f7f2e9", stampsRequired: 8, rewardText: "A free matcha latte", welcomeStamps: 1, member: "Jordan", demoStamps: 3 },
   petit: { name: "Petit Four", initials: "P4", brandColor: "#a84b5c", stampStyle: "croissant", pattern: "gingham", stampLook: "inked", stampColor: null, stampsRequired: 10, rewardText: "A pastry of your choice", welcomeStamps: 2, member: "Ahmed", demoStamps: 8 },
   night: { name: "Night Owl Roasters", initials: "NO", brandColor: "#1d1e22", stampStyle: "moon", pattern: "dots", stampLook: "floating", stampColor: "#d49a2a", stampsRequired: 10, rewardText: "Any filter coffee", welcomeStamps: 2, member: "Priya", demoStamps: 4 },
-  harbour: { name: "Harbour Tea Co.", initials: "HT", brandColor: "#24506b", stampStyle: "sun", pattern: "stripes", stampLook: "classic", stampColor: null, stampsRequired: 12, rewardText: "A free pot of tea", welcomeStamps: 2, member: "Luc", demoStamps: 9 },
-  sunny: { name: "Sunny Side", initials: "SS", brandColor: "#b9561a", stampStyle: "donut", pattern: "terrazzo", stampLook: "inked", stampColor: null, stampsRequired: 8, rewardText: "A free fresh juice", welcomeStamps: 1, member: "Sam", demoStamps: 2 },
+  harbour: { name: "Harbour Tea Co.", initials: "HT", brandColor: "#24506b", stampStyle: "sun", pattern: "scallops", stampLook: "classic", stampColor: null, stampsRequired: 12, rewardText: "A free pot of tea", welcomeStamps: 2, member: "Luc", demoStamps: 9 },
+  sunny: { name: "Sunny Side", initials: "SS", brandColor: "#b9561a", stampStyle: "donut", pattern: "sunburst", stampLook: "punched", stampColor: null, stampsRequired: 8, rewardText: "A free fresh juice", welcomeStamps: 1, member: "Sam", demoStamps: 2 },
 };
 
 export function presetDesign(key: string | undefined | null): CardDesign | null {

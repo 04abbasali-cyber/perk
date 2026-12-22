@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { CARD_PATTERNS, PHOTO_MOODS, STAMP_LOOKS, STAMP_STYLES, type StampStyle } from "@/lib/db/schema";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CARD_PATTERNS, PHOTO_MOODS, STAMP_LOOKS, STAMP_STYLES, type RewardTier, type StampStyle } from "@/lib/db/schema";
 import { STAMP_STYLE_LABELS } from "@/lib/stamp-icons";
-import { INKS, LOOKS, PATTERN_LABELS, PHOTO_MOOD_LABELS, REWARD_IDEAS, initialsFor, STAMP_LOOK_LABELS, SWATCHES, lookOf, sameLook, type CardDesign, type CardLook } from "@/lib/card-design";
+import { INKS, LOOKS, PATTERN_LABELS, PHOTO_MOOD_LABELS, REWARD_IDEAS, STAMP_LOOK_LABELS, SWATCHES, lookOf, sameLook, type CardDesign, type CardLook } from "@/lib/card-design";
 import { renderCardArtSvg, renderPatternSwatchSvg, resolveStampInk, stampSurface } from "@/lib/card-art";
 import { contrastRatio, readableOn, shadeHex } from "@/lib/color";
 import { logoColour } from "@/lib/client-image";
 import { StampIcon } from "@/components/stamp-grid";
-import { CardPreview } from "./card-preview";
+import { CafeMark } from "@/components/stamp-card";
+import { CardPreview, type PreviewView } from "./card-preview";
 import { PillButton, Spinner, useImageUpload } from "./image-upload";
 
 export type DesignErrors = Partial<Record<keyof CardDesign, string>>;
@@ -21,8 +22,12 @@ type Props = {
   showName?: boolean;
   minStamps?: number;
   maxStamps?: number;
-  /** 1-based positions that bank a bonus reward. */
-  milestones?: number[];
+  /** Bonus rewards along the way, shown on the preview. */
+  rewardTiers?: RewardTier[];
+  /** What the designer sits on, so the pinned card on a phone matches it. */
+  surface?: "cream" | "paper";
+  /** Bump to bring the owner back to whatever `errors` points at, even if the message hasn't changed. */
+  attention?: number;
   /** Post the design with the surrounding form as hidden inputs. */
   hiddenInputs?: boolean;
   /** Extra controls rendered under the built-in ones (logo upload, bonus rewards…). */
@@ -31,18 +36,67 @@ type Props = {
 
 const COUNT_CHIPS = [6, 8, 10, 12];
 
+const TABS = [
+  { key: "look", name: "Look" },
+  { key: "brand", name: "Brand" },
+  { key: "stamps", name: "Stamps" },
+  { key: "reward", name: "Reward" },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
+
+/** Which tab holds the control behind each error. Anything else is a reward setting. */
+const ERROR_TAB: Record<string, Tab> = {
+  name: "look", brandColor: "brand", logoUrl: "brand", coverUrl: "brand", pattern: "brand", photoMood: "brand",
+  stampStyle: "stamps", stampLook: "stamps", stampColor: "stamps", stampImageUrl: "stamps",
+  stampsRequired: "reward", rewardText: "reward", welcomeStamps: "reward", rewardTiers: "reward",
+};
+
+const VIEWS: { key: PreviewView; name: string; note: string }[] = [
+  { key: "apple", name: "iPhone", note: "In Apple Wallet" },
+  { key: "google", name: "Android", note: "In Google Wallet" },
+  { key: "stack", name: "In the pile", note: "Among their other passes, only the top edge shows" },
+  { key: "lock", name: "Lock screen", note: "What a new stamp looks like" },
+];
+
 function pick<T>(list: readonly T[]): T {
   return list[Math.floor(Math.random() * list.length)];
 }
 
 /**
- * The stamp card designer. Pick a ready-made look in one tap, or make it yours: colour, pattern or
- * photo, stamp icon, stamp style and ink. Then the reward. A live wallet-pass preview you can stamp
- * sits alongside. One component for /start, onboarding and settings.
+ * The card studio. Four short tabs (look, brand, stamps, reward) instead of one long form, with the card
+ * always in view: beside the controls on a computer, pinned above them on a phone. Start from a ready-made
+ * look or change every part. One component for /start, onboarding and settings.
  */
-export function CardDesigner({ value, onChange, errors = {}, showName = true, minStamps = 3, maxStamps = 30, milestones, hiddenInputs = false, children }: Props) {
+export function CardDesigner({ value, onChange, errors = {}, showName = true, minStamps = 3, maxStamps = 30, rewardTiers, attention = 0, surface = "cream", hiddenInputs = false, children }: Props) {
   const id = useId();
   const uid = id.replace(/[^a-zA-Z0-9]/g, "");
+  const [tab, setTab] = useState<Tab>("look");
+  const [view, setView] = useState<PreviewView>("apple");
+  // An error on a closed tab would be invisible, so open the tab it's on.
+  const failing = TABS.map((t) => t.key).filter((t) => Object.entries(errors).some(([k, v]) => v && ERROR_TAB[k] === t));
+  const alarm = `${attention}|${Object.entries(errors).filter(([k, v]) => v && ERROR_TAB[k]).map((e) => e.join(":")).join("|")}`;
+  const [seen, setSeen] = useState(alarm);
+  if (alarm !== seen) {
+    setSeen(alarm);
+    if (failing.length > 0 && !failing.includes(tab)) setTab(failing[0]);
+  }
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+  const panels = useRef<HTMLDivElement>(null);
+  const onTabKey = (e: KeyboardEvent) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const i = TABS.findIndex((t) => t.key === tab);
+    const to = TABS[(i + step + TABS.length) % TABS.length].key;
+    setTab(to);
+    tabRefs.current[to]?.focus();
+  };
+  const goNext = (to: Tab) => {
+    setTab(to);
+    tabRefs.current[to]?.focus({ preventScroll: true });
+    panels.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const panelProps = (t: Tab) => ({ role: "tabpanel", id: `${id}-panel-${t}`, "aria-labelledby": `${id}-tab-${t}`, hidden: tab !== t });
   const set = <K extends keyof CardDesign>(k: K, v: CardDesign[K]) => {
     const next = { ...value, [k]: v };
     if (next.welcomeStamps >= next.stampsRequired) next.welcomeStamps = Math.max(0, next.stampsRequired - 1);
@@ -86,8 +140,8 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
   const custom = !SWATCHES.some((s) => s.hex.toLowerCase() === value.brandColor.toLowerCase());
   const lowContrast = contrastRatio(value.brandColor, readableOn(value.brandColor)) < 4.5;
   const ink = resolveStampInk(value);
-  const surface = stampSurface(value);
-  const faintInk = contrastRatio(ink, surface) < 2;
+  const paper = stampSurface(value);
+  const faintInk = contrastRatio(ink, paper) < 2;
   const customInk = !!value.stampColor && !INKS.some((i) => i.hex === value.stampColor?.toLowerCase());
   const current = lookOf(value);
 
@@ -101,15 +155,75 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
     [uid, current.brandColor, current.pattern, current.stampStyle, current.stampColor, value.coverUrl, value.photoMood, value.stampImageUrl],
   );
 
+  const viewNote = VIEWS.find((v) => v.key === view)!.note;
+  const full = shown >= value.stampsRequired;
+
   return (
     <div className="@container">
-    <div className="grid gap-8 @3xl:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] @3xl:gap-12">
-      <div className="order-2 space-y-8 @3xl:order-1">
+    <div className="flex flex-col gap-5 @2xl:grid @2xl:grid-cols-[minmax(0,1fr)_minmax(290px,380px)] @2xl:gap-10">
+      {/* On a phone the card stays pinned while the controls scroll under it, so every tap is visible. */}
+      <div className="contents @2xl:sticky @2xl:top-6 @2xl:order-2 @2xl:block @2xl:self-start">
+        <div className={`-mx-5 ${surface === "paper" ? "bg-paper/95" : "bg-cream/95"} px-5 pb-3 pt-2 backdrop-blur @2xl:static @2xl:mx-0 @2xl:bg-transparent @2xl:p-0 @2xl:backdrop-blur-none ${view === "apple" ? "sticky top-0 z-10" : ""}`}>
+          <CardPreview design={value} stamps={shown} rewardTiers={rewardTiers} justStamped={landed} view={view} qrClassName="hidden @2xl:block" className="mx-auto w-full max-w-[330px] @2xl:max-w-[380px]" />
+        </div>
+        <div className="mx-auto w-full max-w-[380px] space-y-3 @2xl:mt-5">
+          <div className="grid grid-cols-4 rounded-full border border-line bg-paper p-1 text-[13px] font-medium" role="radiogroup" aria-label="Preview">
+            {VIEWS.map((v) => (
+              <button key={v.key} type="button" role="radio" aria-checked={view === v.key} onClick={() => setView(v.key)} className={`h-9 whitespace-nowrap rounded-full transition-colors ${view === v.key ? "bg-accent text-accent-ink" : "text-ink-soft hover:text-ink"}`}>{v.name}</button>
+            ))}
+          </div>
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <p className="text-ink-muted">{full ? "Reward earned." : viewNote}</p>
+            <button type="button" onClick={tryStamp} className="h-10 flex-none rounded-full border border-line bg-paper px-4 font-medium text-ink hover:border-ink-muted">
+              {full ? "Start over" : "Try a stamp"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div ref={panels} className="min-w-0 scroll-mt-72 @2xl:order-1 @2xl:scroll-mt-6">
+        <div role="tablist" aria-label="Card design" onKeyDown={onTabKey} className="flex gap-6 border-b border-line">
+          {TABS.map((t) => {
+            const on = tab === t.key;
+            return (
+              <button
+                key={t.key}
+                ref={(el) => { tabRefs.current[t.key] = el; }}
+                id={`${id}-tab-${t.key}`}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                aria-controls={`${id}-panel-${t.key}`}
+                tabIndex={on ? 0 : -1}
+                onClick={() => setTab(t.key)}
+                className={`relative -mb-px h-12 border-b-2 font-heading text-[17px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 @md:text-lg ${on ? "border-accent text-accent" : "border-transparent text-ink-muted hover:text-ink"}`}
+              >
+                {t.name}
+                {failing.includes(t.key) && <span className="absolute -right-2.5 top-3 h-1.5 w-1.5 rounded-full bg-danger" aria-label="Needs attention" />}
+              </button>
+            );
+          })}
+        </div>
+
+        <div {...panelProps("look")} className="space-y-8 pt-6">
+          {showName && (
+          <Section label="Café name" htmlFor={`${id}-name`} error={errors.name}>
+            <input
+              id={`${id}-name`}
+              value={value.name}
+              onChange={(e) => set("name", e.target.value)}
+              placeholder="Maple & Bean"
+              autoComplete="organization"
+              maxLength={60}
+              className={`h-12 w-full rounded-xl border bg-paper px-4 text-base text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent/40 ${errors.name ? "border-danger" : "border-line"}`}
+            />
+          </Section>
+          )}
         <Section
           label="Start from a look"
           aside={<button type="button" onClick={surprise} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-sm font-medium text-ink-soft hover:border-ink-muted hover:text-ink"><span aria-hidden>✦</span> Surprise me</button>}
         >
-          <div className="grid grid-cols-2 gap-3 @lg:grid-cols-4" role="radiogroup" aria-label="Card look">
+          <div className="grid grid-cols-2 gap-3 @lg:grid-cols-4 @2xl:grid-cols-2 @4xl:grid-cols-4" role="radiogroup" aria-label="Card look">
             {LOOKS.map((l, i) => {
               const on = sameLook(l.look, current);
               return (
@@ -128,32 +242,14 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
             })}
           </div>
         </Section>
+          <NextTab to="Brand" onClick={() => goNext("brand")} />
+        </div>
 
-        {showName && (
-          <Section label="Café name" htmlFor={`${id}-name`} error={errors.name}>
-            <input
-              id={`${id}-name`}
-              value={value.name}
-              onChange={(e) => set("name", e.target.value)}
-              placeholder="Maple & Bean"
-              autoComplete="organization"
-              maxLength={60}
-              className={`h-12 w-full rounded-xl border bg-paper px-4 text-base text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent/40 ${errors.name ? "border-danger" : "border-line"}`}
-            />
-          </Section>
-        )}
-
-        <div className="space-y-7 rounded-3xl border border-line bg-paper/60 p-5">
-          <div>
-            <p className="font-heading text-lg text-ink">Make it yours</p>
-            <p className="text-sm text-ink-muted">Every choice shows on the card straight away.</p>
-          </div>
-
+        <div {...panelProps("brand")} className="space-y-8 pt-6">
           <Section label="Logo" error={logoUp.error ?? undefined}>
             <div className="flex items-center gap-4">
-              <span className="grid h-16 w-16 flex-none place-items-center overflow-hidden rounded-2xl border border-line bg-white font-heading text-lg text-ink-soft">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {value.logoUrl ? <img src={value.logoUrl} alt="Your logo" className="h-full w-full object-contain p-1.5" /> : initialsFor(value.name) || "☕"}
+              <span className={`grid h-16 w-16 flex-none place-items-center overflow-hidden rounded-2xl ${value.logoUrl ? "border border-line bg-white" : ""}`} style={value.logoUrl ? undefined : { background: value.brandColor }}>
+                <CafeMark shop={value} round={!!value.logoUrl} className={value.logoUrl ? "h-16" : "h-11"} />
               </span>
               <div className="space-y-1.5">
                 <div className="flex flex-wrap gap-2">
@@ -162,7 +258,7 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
                   </PillButton>
                   {value.logoUrl && !logoUp.busy && <PillButton tone="quiet" onClick={() => patch({ logoUrl: null, ...(usingLogoStamp ? { stampImageUrl: null } : {}) })}>Remove</PillButton>}
                 </div>
-                <p className="text-sm text-ink-muted">{value.logoUrl ? "Shown at the top of every card." : "Square PNG or SVG works best. Without one, your initials go on the card."}</p>
+                <p className="text-sm text-ink-muted">{value.logoUrl ? "Shown at the top of every card." : "Square PNG or SVG works best. Without one, your stamp goes there instead."}</p>
               </div>
             </div>
             {logoUp.field}
@@ -181,7 +277,7 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
                     aria-label={s.name}
                     title={s.name}
                     onClick={() => set("brandColor", s.hex)}
-                    className={`h-9 w-9 rounded-full transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${on ? "ring-2 ring-ink ring-offset-2 ring-offset-cream" : ""}`}
+                    className={`h-10 w-10 rounded-full transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${on ? "ring-2 ring-ink ring-offset-2 ring-offset-cream" : ""}`}
                     style={{ background: s.hex }}
                   />
                 );
@@ -269,7 +365,10 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
               <p className="text-sm text-ink-muted">Your storefront, a latte, your pastry case: a photo makes the card feel like yours.</p>
             )}
           </Section>
+          <NextTab to="Stamps" onClick={() => goNext("stamps")} />
+        </div>
 
+        <div {...panelProps("stamps")} className="space-y-8 pt-6">
           <Section label="Stamp">
             <div className="grid grid-cols-6 gap-2 @md:grid-cols-9" role="radiogroup" aria-label="Stamp icon">
               <button
@@ -326,7 +425,7 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
           </Section>
 
           <Section label="Stamp style">
-            <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Stamp style">
+            <div className="grid grid-cols-2 gap-2.5 @lg:grid-cols-4 @2xl:grid-cols-2 @4xl:grid-cols-4" role="radiogroup" aria-label="Stamp style">
               {STAMP_LOOKS.map((sl) => {
                 const on = value.stampLook === sl;
                 return (
@@ -354,7 +453,7 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
                 role="radio"
                 aria-checked={!value.stampColor}
                 onClick={() => set("stampColor", null)}
-                className={`h-9 rounded-full border px-3.5 text-sm font-medium ${!value.stampColor ? "border-accent bg-accent text-accent-ink" : "border-line bg-paper text-ink-soft hover:border-ink-muted"}`}
+                className={`h-10 rounded-full border px-4 text-sm font-medium ${!value.stampColor ? "border-accent bg-accent text-accent-ink" : "border-line bg-paper text-ink-soft hover:border-ink-muted"}`}
               >
                 Auto
               </button>
@@ -369,7 +468,7 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
                     aria-label={i.name}
                     title={i.name}
                     onClick={() => set("stampColor", i.hex)}
-                    className={`h-9 w-9 rounded-full border border-black/10 transition-transform hover:scale-110 ${on ? "ring-2 ring-ink ring-offset-2 ring-offset-cream" : ""}`}
+                    className={`h-10 w-10 rounded-full border border-black/10 transition-transform hover:scale-110 ${on ? "ring-2 ring-ink ring-offset-2 ring-offset-cream" : ""}`}
                     style={{ background: i.hex }}
                   />
                 );
@@ -378,10 +477,10 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
             </div>
             {faintInk && <p className="text-sm text-brick">Those stamps will be hard to see. Pick a stronger colour or try Auto.</p>}
           </Section>
+          <NextTab to="Reward" onClick={() => goNext("reward")} />
         </div>
 
-        <div className="space-y-7">
-          <p className="font-heading text-lg text-ink">The reward</p>
+        <div {...panelProps("reward")} className="space-y-8 pt-6">
           <Section label="Stamps to earn it" error={errors.stampsRequired}>
             <div className="flex flex-wrap items-center gap-2">
               {COUNT_CHIPS.filter((n) => n >= minStamps && n <= maxStamps).map((n) => (
@@ -424,18 +523,6 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
         </div>
       </div>
 
-      <div className="order-1 @3xl:order-2">
-        <div className="@3xl:sticky @3xl:top-8">
-          <CardPreview design={value} stamps={shown} milestones={milestones} justStamped={landed} className="mx-auto max-w-[380px]" />
-          <div className="mx-auto mt-4 flex max-w-[380px] items-center justify-between gap-3 text-sm">
-            <p className="text-ink-muted">{shown >= value.stampsRequired ? "Reward earned." : "How it looks in Apple and Google Wallet"}</p>
-            <button type="button" onClick={tryStamp} className="flex-none rounded-full border border-line bg-paper px-4 py-2 font-medium text-ink hover:border-ink-muted">
-              {shown >= value.stampsRequired ? "Start over" : "Try a stamp"}
-            </button>
-          </div>
-        </div>
-      </div>
-
       {hiddenInputs && (
         <>
           <input type="hidden" name="name" value={value.name} />
@@ -455,6 +542,15 @@ export function CardDesigner({ value, onChange, errors = {}, showName = true, mi
       )}
     </div>
     </div>
+  );
+}
+
+/** The way on, for anyone who hasn't noticed the tabs. */
+function NextTab({ to, onClick }: { to: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="inline-flex h-11 items-center gap-2 text-[15px] font-medium text-accent underline-offset-4 hover:underline">
+      Next: {to} <span aria-hidden>→</span>
+    </button>
   );
 }
 
@@ -479,7 +575,7 @@ function CameraIcon() {
 function ColourWell({ value, on, onChange, label }: { value: string; on: boolean; onChange: (hex: string) => void; label: string }) {
   return (
     <label
-      className={`relative grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-dashed border-ink-muted text-ink-soft transition-transform hover:scale-110 ${on ? "ring-2 ring-ink ring-offset-2 ring-offset-cream" : ""}`}
+      className={`relative grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-dashed border-ink-muted text-ink-soft transition-transform hover:scale-110 ${on ? "ring-2 ring-ink ring-offset-2 ring-offset-cream" : ""}`}
       style={on ? { background: value, borderStyle: "solid", color: readableOn(value) } : undefined}
       title={label}
     >

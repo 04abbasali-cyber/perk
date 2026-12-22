@@ -4,11 +4,11 @@ import { PKPass } from "passkit-generator";
 import type { Card, Shop } from "@/lib/db/schema";
 import { getEnv, pemFromEnv } from "@/lib/env";
 import type { PassArtifact, WalletProvider } from "./types";
-import { defaultAsset, shopLogoSet } from "./assets";
+import { appleIconSet, appleLogoSet, logoIsWordmark } from "./assets";
 import { renderCardArtPng } from "./strip-image";
-import { readableOn } from "@/lib/color";
+import { mutedOn, readableOn } from "@/lib/color";
 import { pushToCard } from "./apns";
-import { describeTiers, rewardTiers, statusLine, summarizeRewards } from "@/lib/domain/tiers";
+import { describeTiers, nextReward, rewardTiers, stampsLabel, statusLine, summarizeRewards } from "@/lib/domain/tiers";
 import { nearbyLocation, nearbyText } from "./nearby";
 
 export function hexToRgb(hex: string): string {
@@ -17,14 +17,21 @@ export function hexToRgb(hex: string): string {
   return `rgb(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)})`;
 }
 
-export type PassJsonOptions = { appUrl: string; passTypeId: string; teamId: string };
+export type PassJsonOptions = {
+  appUrl: string; passTypeId: string; teamId: string;
+  /** The logo image already spells the café's name out, so don't print it again beside it. */
+  wordmark?: boolean;
+};
 
 /** Pure pass.json builder — the part worth unit-testing. */
-export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, teamId }: PassJsonOptions) {
+export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, teamId, wordmark = false }: PassJsonOptions) {
   const near = nearbyLocation(shop);
   const waiting = welcomeWaiting(card);
   // Text in a colour that reads on the card: light cards get dark text.
   const fg = hexToRgb(readableOn(shop.brandColor));
+  const ready = card.pendingRewards.length > 0;
+  const next = nextReward(card.stamps, shop);
+  const count = `${card.stamps}/${shop.stampsRequired}`;
   return {
     formatVersion: 1,
     passTypeIdentifier: passTypeId,
@@ -32,10 +39,11 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
     serialNumber: card.id,
     organizationName: shop.name,
     description: `${shop.name} loyalty card`,
-    logoText: shop.name,
+    ...(wordmark ? {} : { logoText: shop.name }),
     foregroundColor: fg,
     backgroundColor: hexToRgb(shop.brandColor),
-    labelColor: fg,
+    // Labels sit back a little so the values carry the card.
+    labelColor: hexToRgb(mutedOn(shop.brandColor)),
     webServiceURL: `${appUrl}/api/wallet/apple`,
     authenticationToken: card.appleAuthToken,
     sharingProhibited: true,
@@ -45,14 +53,15 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
     // Only when the owner turned nearby reminders on. iOS decides when to surface it.
     ...(near ? { locations: [{ ...near, relevantText: nearbyText(shop, card) }] } : {}),
     storeCard: {
-      // The strip image is the stamp grid; header carries the count so nothing overlays the strip.
-      headerFields: [{ key: "stamps", label: "STAMPS", value: `${card.stamps}/${shop.stampsRequired}` }],
+      // The strip image is the stamp grid. In a stack of passes only the logo and header show, so the header
+      // carries the one thing worth knowing: the count, or that a reward is waiting.
+      headerFields: [ready ? { key: "stamps", label: "REWARD", value: "Ready" } : { key: "stamps", label: "STAMPS", value: count }],
       primaryFields: [],
-      secondaryFields: [
-        ...(card.firstName ? [{ key: "name", label: "MEMBER", value: card.firstName }] : []),
-        { key: "reward", label: "REWARD", value: shop.rewardText },
-      ],
-      auxiliaryFields: card.pendingRewards.length > 0 ? [{ key: "ready", label: "READY TO REDEEM", value: summarizeRewards(card.pendingRewards) }] : [],
+      secondaryFields: ready
+        ? [{ key: "ready", label: "READY TO REDEEM", value: summarizeRewards(card.pendingRewards) }]
+        : [{ key: "reward", label: rewardTiers(shop).length > 1 ? "NEXT REWARD" : "REWARD", value: next.reward }],
+      // iOS sets secondary and auxiliary fields on one row; this one belongs at the right-hand edge.
+      auxiliaryFields: [ready ? { key: "count", label: "STAMPS", value: count, textAlignment: "PKTextAlignmentRight" } : { key: "togo", label: "TO GO", value: stampsLabel(next.left), textAlignment: "PKTextAlignmentRight" }],
       backFields: [
         // First in Pass Details: tapping a lock-screen nudge opens Wallet, not a link, so the link has to be the first thing they see.
         ...(waiting && !card.mergedIntoId
@@ -62,6 +71,7 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
             : []),
         // Changes on every stamp, reward and redemption; changeMessage makes iOS show it on the lock screen.
         { key: "latest", label: "Latest", value: card.mergedIntoId ? `Merged into your other ${shop.name} card. You can delete this one.` : latestLine(shop, card), changeMessage: "%@" },
+        ...(card.firstName ? [{ key: "name", label: "Member", value: card.firstName }] : []),
         { key: "shop", label: "Shop", value: shop.name },
         { key: "code", label: "Card code", value: card.shortCode },
         { key: "link", label: "Open my card", value: cardPassLink(appUrl, shop.slug, card) },
@@ -94,21 +104,17 @@ export function isAppleConfigured(): boolean {
 }
 
 async function passFiles(shop: Shop, card: Card): Promise<Record<string, Buffer>> {
-  const logos = await shopLogoSet(shop.logoUrl);
-  return {
-    "icon.png": defaultAsset("icon.png"),
-    "icon@2x.png": defaultAsset("icon@2x.png"),
-    "icon@3x.png": defaultAsset("icon@3x.png"),
-    ...logos,
-    "strip.png": await renderCardArtPng(shop, card.stamps, { scale: 1 }),
-    "strip@2x.png": await renderCardArtPng(shop, card.stamps, { scale: 2 }),
-    "strip@3x.png": await renderCardArtPng(shop, card.stamps, { scale: 3 }),
-  };
+  const [icons, logos, strip1, strip2, strip3] = await Promise.all([
+    appleIconSet(shop),
+    appleLogoSet(shop),
+    ...[1, 2, 3].map((scale) => renderCardArtPng(shop, card.stamps, { scale })),
+  ] as const);
+  return { ...icons, ...logos, "strip.png": strip1, "strip@2x.png": strip2, "strip@3x.png": strip3 };
 }
 
 export async function buildApplePass(shop: Shop, card: Card): Promise<Buffer> {
   const env = getEnv();
-  const json = buildPassJson(shop, card, { appUrl: env.NEXT_PUBLIC_APP_URL, passTypeId: env.APPLE_PASS_TYPE_ID, teamId: env.APPLE_TEAM_ID ?? "TEAMID" });
+  const json = buildPassJson(shop, card, { appUrl: env.NEXT_PUBLIC_APP_URL, passTypeId: env.APPLE_PASS_TYPE_ID, teamId: env.APPLE_TEAM_ID ?? "TEAMID", wordmark: await logoIsWordmark(shop.logoUrl) });
   if (env.WALLET_DRY_RUN_BOOL || !isAppleConfigured()) {
     // Dry run: return the unsigned pass.json so callers/tests can inspect it.
     return Buffer.from(JSON.stringify(json, null, 2));

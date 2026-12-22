@@ -10,22 +10,12 @@ import { verifyShopScan } from "@/lib/security/hmac";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { readCardCookie } from "@/lib/cookies/card-cookie";
 import { scheduleWalletUpdate } from "@/lib/wallet";
-import { StampGrid } from "@/components/stamp-grid";
-import { ShopHeader } from "../shop-header";
+import { StampCard } from "@/components/stamp-card";
+import { CardSheet, SHEET_TEXT, SHEET_TITLE } from "../shop-header";
 import { buttonClass } from "@/components/ui/button";
-import { pendingRewardsLabel } from "@/components/reward-tiers";
-import { bonusStampPositions } from "@/lib/domain/tiers";
+import { rewardTiers, statusLine } from "@/lib/domain/tiers";
 
 export const metadata = { title: "Stamp", robots: { index: false } };
-
-function Shell({ shop, children }: { shop: ReturnType<typeof publicShop>; children: React.ReactNode }) {
-  return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
-      <ShopHeader shop={shop} subtitle="Stamp your card" />
-      <div className="mt-8 flex-1">{children}</div>
-    </main>
-  );
-}
 
 export default async function ScanPage({ params, searchParams }: PageProps<"/[slug]/scan">) {
   const { slug } = await params;
@@ -36,22 +26,22 @@ export default async function ScanPage({ params, searchParams }: PageProps<"/[sl
   const token = typeof sp.t === "string" ? sp.t : "";
 
   if (!verifyShopScan(shop, token)) {
-    return <Shell shop={pub}><Notice title="This QR code has expired" body={shop.counterQr === "screen" ? "Scan the code on the counter screen again. It changes every 30 seconds." : "Ask the barista for the current one."} /></Shell>;
+    return <CardSheet shop={pub}><Notice title="This QR code has expired" body={shop.counterQr === "screen" ? "Scan the code on the counter screen again. It changes every 30 seconds." : "Ask the barista for the current one."} /></CardSheet>;
   }
   if (shop.stampMode !== "customer") {
     return (
-      <Shell shop={pub}>
+      <CardSheet shop={pub}>
         <Notice title="Ask the barista to stamp your card" body={`${shop.name} stamps cards at the counter. Just show your pass.`}>
-          <Link href={`/${slug}`} className={buttonClass("primary", "lg")}>Open my card</Link>
+          <Link href={`/${slug}`} className={buttonClass("ink", "lg", "w-full")}>Open my card</Link>
         </Notice>
-      </Shell>
+      </CardSheet>
     );
   }
 
   const h = await headers();
   const ip = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "unknown").trim();
   const rl = await checkRateLimit(db, `scan:${ip}`, 20, 60 * 60_000);
-  if (!rl.allowed) return <Shell shop={pub}><Notice title="Too many scans" body="Please try again a little later." /></Shell>;
+  if (!rl.allowed) return <CardSheet shop={pub}><Notice title="Too many scans" body="Please try again a little later." /></CardSheet>;
 
   // Only the signed cookie says whose card this is (sign-up sets it before redirecting here).
   const cardId = await readCardCookie(shop.id);
@@ -59,11 +49,11 @@ export default async function ScanPage({ params, searchParams }: PageProps<"/[sl
 
   if (!card) {
     return (
-      <Shell shop={pub}>
+      <CardSheet shop={pub}>
         <Notice title="Get your card first" body="It takes one tap, then this QR stamps it every visit.">
-          <Link href={`/${slug}?then=scan&t=${encodeURIComponent(token)}`} className={buttonClass("primary", "lg")}>Get my card</Link>
+          <Link href={`/${slug}?then=scan&t=${encodeURIComponent(token)}`} className={buttonClass("ink", "lg", "w-full")}>Get my card</Link>
         </Notice>
-      </Shell>
+      </CardSheet>
     );
   }
 
@@ -80,40 +70,38 @@ export default async function ScanPage({ params, searchParams }: PageProps<"/[sl
   }
 
   if (outcome.kind === "cooldown") {
-    const when = outcome.retryAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    // Minutes, not a clock time: the server doesn't know the café's time zone.
+    // eslint-disable-next-line react-hooks/purity
+    const mins = Math.max(1, Math.ceil((outcome.retryAt.getTime() - Date.now()) / 60_000));
     return (
-      <Shell shop={pub}>
-        <Notice title="Already stamped" body={`Your card was stamped recently. You can stamp again after ${when}.`}>
-          <Link href={`/${slug}/card/${card.id}`} className={buttonClass("secondary", "lg")}>Open my card</Link>
+      <CardSheet shop={pub}>
+        <Notice title="Already stamped" body={`Your card was stamped recently. You can stamp it again in ${mins} ${mins === 1 ? "minute" : "minutes"}.`}>
+          <Link href={`/${slug}/card/${card.id}`} className={buttonClass("ink", "lg", "w-full")}>Open my card</Link>
         </Notice>
-      </Shell>
+      </CardSheet>
     );
   }
-  if (outcome.kind === "error") return <Shell shop={pub}><Notice title="Something went wrong" body={outcome.message} /></Shell>;
+  if (outcome.kind === "error") return <CardSheet shop={pub}><Notice title="Something went wrong" body={outcome.message} /></CardSheet>;
 
+  const { stamps, pendingRewards, earned } = outcome;
   return (
-    <Shell shop={pub}>
-      <section className="rounded-3xl p-6 text-white shadow-xl" style={{ background: shop.brandColor }}>
-        <p className="text-sm opacity-90">{outcome.earned ? "You did it!" : "Stamped!"}</p>
-        <p className="mt-1 text-2xl font-semibold leading-tight">{outcome.earned ? `Reward unlocked: ${outcome.earned}` : `${outcome.stamps} of ${shop.stampsRequired} stamps`}</p>
-        <div className="mt-5 rounded-2xl bg-white p-4 text-ink">
-          <StampGrid stamps={outcome.stamps} total={shop.stampsRequired} color={shop.brandColor} style={shop.stampStyle} milestones={bonusStampPositions(shop)} />
-          {outcome.pendingRewards.length > 0 && <p className="mt-3 text-sm font-medium" style={{ color: shop.brandColor }}>Ready to redeem: {pendingRewardsLabel(outcome.pendingRewards)}. Show the barista.</p>}
-        </div>
-      </section>
-      <div className="mt-6 text-center">
-        <Link href={`/${slug}/card/${card.id}`} className={buttonClass("secondary", "lg")}>Open my card</Link>
-      </div>
-    </Shell>
+    <main className="mx-auto flex w-full max-w-[430px] flex-1 flex-col px-5 pb-8 pt-10">
+      <h1 className="text-[clamp(2.6rem,13vw,3.4rem)] leading-none">{earned ? "That\u2019s the reward" : "Stamped"}</h1>
+      <p className="mt-3 text-[17px] leading-[1.45] text-ink-soft" role="status">
+        {earned ? <><span className="font-medium text-ink">{earned}</span> is ready. Show your card at the counter.</> : statusLine(stamps, pendingRewards, rewardTiers(shop))}
+      </p>
+      <StampCard shop={pub} stamps={stamps} pending={pendingRewards} justStamped={stamps > 0 ? stamps - 1 : null} className="mt-7" />
+      <Link href={`/${slug}/card/${card.id}`} className={buttonClass("ink", "lg", "mt-7 w-full")}>Open my card</Link>
+    </main>
   );
 }
 
 function Notice({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
   return (
-    <div className="rounded-3xl border border-line bg-paper p-6 text-center">
-      <h1 className="text-xl font-semibold">{title}</h1>
-      <p className="mt-2 text-ink-soft">{body}</p>
-      {children && <div className="mt-5 flex justify-center">{children}</div>}
-    </div>
+    <>
+      <h1 className={SHEET_TITLE}>{title}</h1>
+      <p className={SHEET_TEXT}>{body}</p>
+      {children && <div className="mt-5">{children}</div>}
+    </>
   );
 }

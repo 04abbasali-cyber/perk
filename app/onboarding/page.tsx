@@ -10,6 +10,8 @@ import { PENDING_DRAFT_COOKIE } from "@/lib/auth/providers";
 import { canCreateShop } from "@/lib/auth/signup";
 import { CONTACT_EMAIL, PRODUCT_NAME } from "@/lib/site";
 import { signOut } from "@/lib/auth/config";
+import { AuthShell } from "@/components/auth-shell";
+import { buttonClass } from "@/components/ui/button";
 
 export const metadata = { title: "Set up your café" };
 
@@ -18,14 +20,15 @@ export default async function OnboardingPage() {
   if (await getShopForOwnerEmail(db, email)) redirect("/dashboard");
   if (!canCreateShop(email)) {
     return (
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-16">
-        <h1 className="text-3xl">We&rsquo;ll set your café up for you</h1>
-        <p className="mt-3 text-ink-soft">{PRODUCT_NAME} is done-for-you: we build your card, print your counter stand and get your staff going. There&rsquo;s no café linked to <span className="font-medium text-ink">{email}</span> yet.</p>
-        <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`${PRODUCT_NAME} pilot for my café`)}`} className="mt-6 inline-flex h-12 items-center justify-center rounded-full bg-accent px-6 font-medium text-accent-ink">Book a free pilot</a>
-        <form action={async () => { "use server"; await signOut({ redirectTo: "/" }); }} className="mt-4 text-center">
-          <button className="text-sm text-ink-soft underline">Sign in with a different email</button>
+      <AuthShell
+        title="We’ll set your café up for you"
+        lede={<>{PRODUCT_NAME} is done-for-you: we build your card, print your counter stand and get your staff going. There&rsquo;s no café linked to <span className="font-medium text-ink [overflow-wrap:anywhere]">{email}</span> yet.</>}
+      >
+        <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`${PRODUCT_NAME} pilot for my café`)}`} className={buttonClass("primary", "lg", "w-full")}>Book a free pilot</a>
+        <form action={async () => { "use server"; await signOut({ redirectTo: "/" }); }} className="mt-3 text-center">
+          <button className="py-2 text-[15px] text-ink-soft underline underline-offset-4">Sign in with a different email</button>
         </form>
-      </main>
+      </AuthShell>
     );
   }
   const appHost = new URL(getEnv().NEXT_PUBLIC_APP_URL).host;

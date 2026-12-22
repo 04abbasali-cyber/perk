@@ -9,7 +9,7 @@ import { db } from "@/lib/db/client";
 import { setGoogleClassId } from "@/lib/db/queries/shops";
 import { setGoogleObjectId } from "@/lib/db/queries/cards";
 import type { PassArtifact, WalletProvider } from "./types";
-import { describeTiers, summarizeRewards } from "@/lib/domain/tiers";
+import { describeTiers, nextReward, rewardTiers, stampsLabel, summarizeRewards } from "@/lib/domain/tiers";
 import { PRODUCT_NAME } from "@/lib/site";
 import { nearbyLocation } from "./nearby";
 import { markWelcomeNudge } from "@/lib/domain/cards";
@@ -29,13 +29,32 @@ export function googleObjectId(card: Pick<Card, "id">, issuerId: string): string
   return `${issuerId}.${card.id}`;
 }
 
+/**
+ * Bump when the wallet pictures are drawn differently. Google keeps an image for as long as its URL stays the
+ * same, so this is what makes saved passes pick up new art.
+ */
+export const ART_REVISION = 2;
+const version = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : 0);
+
+/** One of the object's text modules, by id, as a slot on the card front. */
+const textField = (...ids: string[]) => ({ firstValue: { fields: ids.map((id) => ({ fieldPath: `object.textModulesData['${id}']` })) } });
+
 export function buildLoyaltyClass(shop: Shop, issuerId: string, appUrl: string) {
   return {
     id: googleClassId(shop, issuerId),
     issuerName: PRODUCT_NAME,
     programName: shop.name,
-    programLogo: { sourceUri: { uri: shop.logoUrl ?? `${appUrl}/pass/logo@3x.png` }, contentDescription: { defaultValue: { language: "en", value: `${shop.name} logo` } } },
+    programLogo: { sourceUri: { uri: `${appUrl}/${shop.slug}/logo?v=${version(shop.updatedAt)}-r${ART_REVISION}` }, contentDescription: { defaultValue: { language: "en", value: `${shop.name} logo` } } },
     hexBackgroundColor: shop.brandColor,
+    // Card front: count and distance side by side, then what it's all for. A ready reward takes the reward's place.
+    classTemplateInfo: {
+      cardTemplateOverride: {
+        cardRowTemplateInfos: [
+          { twoItems: { startItem: textField("stamps"), endItem: textField("togo") } },
+          { oneItem: { item: textField("ready", "reward") } },
+        ],
+      },
+    },
     reviewStatus: "UNDER_REVIEW",
     countryCode: "CA",
     multipleDevicesAndHoldersAllowedStatus: "ONE_USER_ALL_DEVICES",
@@ -45,24 +64,29 @@ export function buildLoyaltyClass(shop: Shop, issuerId: string, appUrl: string) 
 }
 
 export function buildLoyaltyObject(shop: Shop, card: Card, issuerId: string, appUrl: string) {
+  const next = nextReward(card.stamps, shop);
+  const count = `${card.stamps} / ${shop.stampsRequired}`;
   return {
     id: googleObjectId(card, issuerId),
     classId: googleClassId(shop, issuerId),
     state: "ACTIVE",
     accountId: card.shortCode,
     accountName: card.firstName ?? "Member",
-    loyaltyPoints: { label: "Stamps", balance: { string: `${card.stamps} / ${shop.stampsRequired}` } },
+    loyaltyPoints: { label: "Stamps", balance: { string: count } },
     secondaryLoyaltyPoints: { label: "Rewards ready", balance: { int: card.pendingRewards.length } },
     barcode: { type: "QR_CODE", value: cardQrValue(card), alternateText: card.shortCode },
-    // The same card art as Apple's strip. Versioned so Google re-fetches when stamps or the design change.
+    // The same card art as Apple's strip, laid out taller. Versioned so Google re-fetches when stamps or the design change.
     heroImage: {
-      sourceUri: { uri: `${appUrl}/api/cards/${card.id}/art?v=${card.stamps}-${shop.updatedAt ? new Date(shop.updatedAt).getTime() : 0}` },
+      sourceUri: { uri: `${appUrl}/api/cards/${card.id}/art?v=${card.stamps}-${version(shop.updatedAt)}-r${ART_REVISION}` },
       contentDescription: { defaultValue: { language: "en", value: `${card.stamps} of ${shop.stampsRequired} stamps` } },
     },
     textModulesData: [
       ...(emailPrompt(card) ? [{ id: "email", ...emailPrompt(card)! }] : []),
-      { id: "reward", header: "Reward", body: describeTiers(shop) },
       ...(card.pendingRewards.length > 0 ? [{ id: "ready", header: "Ready to redeem", body: summarizeRewards(card.pendingRewards) }] : []),
+      { id: "stamps", header: "Stamps", body: count },
+      { id: "togo", header: "To go", body: stampsLabel(next.left) },
+      { id: "reward", header: rewardTiers(shop).length > 1 ? "Next reward" : "Reward", body: next.reward },
+      { id: "how", header: "How it works", body: `${describeTiers(shop)}. Show this card at the counter.` },
     ],
     linksModuleData: { uris: [{ id: "card", uri: cardPassLink(appUrl, shop.slug, card), description: emailPrompt(card) ? "Add my details" : "Open my card" }] },
   };

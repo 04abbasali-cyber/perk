@@ -19,11 +19,11 @@ export type StampStyle = (typeof STAMP_STYLES)[number];
 export type RewardTier = { stamps: number; reward: string };
 
 /** Background art behind the stamps. Drawn tone-on-tone in the card colour. */
-export const CARD_PATTERNS = ["none", "dots", "stripes", "gingham", "waves", "terrazzo", "beans", "confetti"] as const;
+export const CARD_PATTERNS = ["none", "dots", "stripes", "gingham", "waves", "terrazzo", "beans", "confetti", "sunburst", "scallops", "checker"] as const;
 export type CardPattern = (typeof CARD_PATTERNS)[number];
 
-/** How the stamps sit on the card: on a paper panel, as rubber-stamp ink, or straight on the art. */
-export const STAMP_LOOKS = ["classic", "inked", "floating"] as const;
+/** How the stamps sit on the card: on a paper ticket, as rubber-stamp ink, straight on the art, or punched through the paper. */
+export const STAMP_LOOKS = ["classic", "inked", "punched", "floating"] as const;
 export type StampLook = (typeof STAMP_LOOKS)[number];
 
 /** How a card photo is treated: as shot, washed in the card colour, or darkened so stamps pop. */

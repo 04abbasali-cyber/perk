@@ -1,6 +1,6 @@
 import * as React from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "ink" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
 export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -12,6 +12,8 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 const base = "inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50 disabled:cursor-not-allowed";
 const variants: Record<Variant, string> = {
   primary: "bg-accent text-accent-ink hover:bg-[#173b2c]",
+  /** Customer pages: neutral, so it sits beside any café's colours. */
+  ink: "bg-ink text-white hover:bg-black",
   secondary: "bg-paper text-ink border border-line hover:bg-accent-soft/60",
   ghost: "text-ink-soft hover:text-ink hover:bg-black/5",
   danger: "bg-danger text-white hover:bg-red-800",

@@ -36,3 +36,19 @@ export function contrastRatio(a: string, b: string): number {
 export function readableOn(hex: string): "#ffffff" | "#1b1b1b" {
   return contrastRatio(hex, "#ffffff") >= contrastRatio(hex, "#1b1b1b") ? "#ffffff" : "#1b1b1b";
 }
+
+/** Blend two #rrggbb colours: 0 is all `a`, 1 is all `b`. */
+export function mixHex(a: string, b: string, t: number): string {
+  const ch = (hex: string, i: number) => parseInt(hex.replace("#", "").slice(i, i + 2), 16);
+  return `#${[0, 2, 4].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Small-label colour on a card: softer than the values next to it, but never under 4.5:1. */
+export function mutedOn(hex: string): string {
+  const fg = readableOn(hex);
+  for (const t of [0.32, 0.24, 0.16, 0.08]) {
+    const c = mixHex(fg, hex, t);
+    if (contrastRatio(c, hex) >= 4.5) return c;
+  }
+  return fg;
+}

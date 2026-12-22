@@ -30,6 +30,19 @@ export function formatPhone(e164: string): string {
   return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : e164;
 }
 
+/** Tidies a number while it's typed: "6135550" → "(613) 555-0". Other countries and extra digits are left as typed. */
+export function formatPhoneTyping(input: string): string {
+  if (/^\s*\+/.test(input) && !/^\s*\+\s*1/.test(input)) return input;
+  let d = input.replace(/\D/g, "");
+  if (d.startsWith("1")) d = d.slice(1);
+  if (d.length > 10) return input;
+  // No trailing bracket, space or dash, so backspace always removes a digit.
+  if (d.length === 0) return /^\s*\+/.test(input) ? input : "";
+  if (d.length <= 3) return `(${d}`;
+  if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+  return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+}
+
 /** "+16135550142" → "(•••) •••-0142", for pages a stranger might see. */
 export function maskPhone(e164: string): string {
   return `(•••) •••-${e164.slice(-4)}`;
