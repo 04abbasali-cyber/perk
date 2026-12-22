@@ -18,7 +18,7 @@ import { eq } from "drizzle-orm";
 import { Badge } from "@/components/ui/badge";
 import { CardSheet, SHEET_TEXT, SHEET_TITLE } from "../../shop-header";
 import { ClaimRow } from "./claim-row";
-import { AutoAddToWallet, BackupForm, DemoStamper, FinishCardForm, OpenByText, PhoneForm, SendOpenLink } from "./client";
+import { AutoAddToWallet, BackupForm, ClaimDetails, DemoStamper, FinishCardForm, OpenByText, PhoneForm, SendOpenLink } from "./client";
 import { canRedeem, welcomeWaiting } from "@/lib/domain/identity";
 import { smsEnabled } from "@/lib/sms/verify";
 import { formatPhone, maskPhone } from "@/lib/validation/phone";
@@ -93,6 +93,7 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
         <h2 id="claim-title" className="text-[25px] leading-[1.12] [text-wrap:balance]">{claimTitle}</h2>
         <p className="mt-1.5 text-[15px] leading-[1.5] text-ink-soft">{claimText}</p>
       </div>
+      <ClaimDetails initialName={card.firstName ?? ""}>
       {askPhone && (
         <ClaimRow title="Your number" gift={phoneGift} open>
           <PhoneForm slug={slug} cardId={card.id} cta="Text me a code" />
@@ -116,6 +117,7 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
           <SendOpenLink slug={slug} cardId={card.id} maskedEmail={maskEmail(card.email)} quiet={google} />
         </ClaimRow>
       ) : null}
+      </ClaimDetails>
     </section>
   );
   const backup = card.email && !emailPending && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { createContext, useActionState, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { backupCardEmail, cardStatus, confirmPhoneCode, demoReset, demoStamp, finishCardDetails, openCardHere, openWithCode, sendOpenCode, sendOpenLink, sendPhoneCode, type BackupState, type DemoState, type FinishState, type OpenLinkState, type PhoneState } from "../../actions";
@@ -9,6 +9,37 @@ import { Field } from "@/components/ui/label";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CodeInput, PhoneInput, ResendButton } from "@/components/phone-fields";
+
+type Claim = { name: string; /** True when a first name is there; otherwise flags the box and says no. */ check: () => boolean };
+const ClaimContext = createContext<Claim>({ name: "", check: () => true });
+
+/**
+ * The sign-up box on the card page: one first name for whichever of number or email they use first,
+ * above both. Each form sends it along and refuses to go without it. Hidden when the card has a name.
+ */
+export function ClaimDetails({ initialName, children }: { initialName: string; children: React.ReactNode }) {
+  const [name, setName] = useState(initialName);
+  const [error, setError] = useState<string>();
+  const box = useRef<HTMLInputElement>(null);
+  const check = () => {
+    if (name.trim()) return true;
+    setError("Enter your first name.");
+    box.current?.focus();
+    return false;
+  };
+  return (
+    <ClaimContext.Provider value={{ name, check }}>
+      {!initialName && (
+        <div className="px-5 pb-5">
+          <Field label="Your first name" htmlFor="claimName" hint="So the café can greet you at the counter." error={error}>
+            <Input ref={box} className="h-12" id="claimName" autoComplete="given-name" autoCapitalize="words" maxLength={40} value={name} onChange={(e) => { setName(e.target.value); setError(undefined); }} invalid={!!error} aria-required />
+          </Field>
+        </div>
+      )}
+      {children}
+    </ClaimContext.Provider>
+  );
+}
 
 /** Locked card page: email the owner a single-use link that opens the card on this phone. */
 export function SendOpenLink({ slug, cardId, maskedEmail, quiet = false }: { slug: string; cardId: string; maskedEmail: string; /** Second choice on the page, after the texted code. */ quiet?: boolean }) {
@@ -41,8 +72,16 @@ export function PhoneForm({ slug, cardId, cta }: { slug: string; cardId: string;
 }
 
 function PhoneSteps({ slug, cardId, cta, restart }: { slug: string; cardId: string; cta: string; restart: () => void }) {
-  const [sent, send, sending] = useActionState<PhoneState, FormData>(async (prev, fd) => keepStep(prev, await sendPhoneCode(slug, cardId, prev, fd)), {});
-  const [checked, check, checking] = useActionState<PhoneState, FormData>(confirmPhoneCode.bind(null, slug, cardId), {});
+  const claim = useContext(ClaimContext);
+  const [sent, send, sending] = useActionState<PhoneState, FormData>(async (prev, fd) => {
+    if (!claim.check()) return prev;
+    fd.set("firstName", claim.name);
+    return keepStep(prev, await sendPhoneCode(slug, cardId, prev, fd));
+  }, {});
+  const [checked, check, checking] = useActionState<PhoneState, FormData>(async (prev, fd) => {
+    fd.set("firstName", claim.name);
+    return confirmPhoneCode(slug, cardId, prev, fd);
+  }, {});
   if (sent.step !== "code" || !sent.phone) {
     return (
       <form action={send} className="flex flex-col gap-3" noValidate>
@@ -170,7 +209,12 @@ export function BackupForm({ slug, cardId, defaultEmail }: { slug: string; cardI
 
 /** Details for a scan-to-Wallet card. Sends the link that confirms the email (and releases held stamps). */
 export function FinishCardForm({ slug, cardId, marketingLabel, gift }: { slug: string; cardId: string; marketingLabel: string; gift: number }) {
-  const [last, action, pending] = useActionState<FinishState, FormData>(finishCardDetails.bind(null, slug, cardId), {});
+  const claim = useContext(ClaimContext);
+  const [last, action, pending] = useActionState<FinishState, FormData>(async (prev, fd) => {
+    if (!claim.check()) return prev;
+    fd.set("firstName", claim.name);
+    return finishCardDetails(slug, cardId, prev, fd);
+  }, {});
   const state: FinishState = pending ? {} : last;
   if (state.sentTo) {
     return (
@@ -183,9 +227,7 @@ export function FinishCardForm({ slug, cardId, marketingLabel, gift }: { slug: s
   }
   return (
     <form action={action} className="flex flex-col gap-3.5" noValidate>
-      <Field label="First name" htmlFor="firstName" error={state.errors?.firstName}>
-        <Input className="h-12" id="firstName" name="firstName" autoComplete="given-name" autoCapitalize="words" maxLength={40} invalid={!!state.errors?.firstName} required />
-      </Field>
+      {state.errors?.firstName && <p className="text-sm text-danger" role="alert">{state.errors.firstName}</p>}
       <Field label="Email" htmlFor="email" hint="We'll send a link to confirm it. It also gets your card back if you lose your phone." error={state.errors?.email}>
         <Input className="h-12" id="email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" invalid={!!state.errors?.email} required />
       </Field>

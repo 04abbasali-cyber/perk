@@ -1,6 +1,6 @@
 import * as React from "react";
 
-export type InputProps = React.InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean };
+export type InputProps = React.ComponentProps<"input"> & { invalid?: boolean };
 
 export function Input({ className = "", invalid, ...rest }: InputProps) {
   return (

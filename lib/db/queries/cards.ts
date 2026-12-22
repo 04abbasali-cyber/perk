@@ -44,6 +44,10 @@ export async function setCardEmail(db: DbOrTx, shopId: string, cardId: string, e
   await db.update(cards).set({ email: email.trim().toLowerCase(), updatedAt: new Date() }).where(and(eq(cards.id, cardId), eq(cards.shopId, shopId)));
 }
 
+export async function setCardFirstName(db: DbOrTx, shopId: string, cardId: string, firstName: string): Promise<void> {
+  await db.update(cards).set({ firstName: firstName.trim().slice(0, 40), updatedAt: new Date() }).where(and(eq(cards.id, cardId), eq(cards.shopId, shopId)));
+}
+
 export async function setGoogleObjectId(db: DbOrTx, shopId: string, cardId: string, objectId: string): Promise<void> {
   await db.update(cards).set({ googleObjectId: objectId }).where(and(eq(cards.id, cardId), eq(cards.shopId, shopId)));
 }

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { db } from "@/lib/db/client";
 import { getShopBySlug, publicShop } from "@/lib/db/queries/shops";
-import { getCard, resolveCard, setCardEmail } from "@/lib/db/queries/cards";
+import { getCard, resolveCard, setCardEmail, setCardFirstName } from "@/lib/db/queries/cards";
 import { confirmCardEmail, confirmCardPhone, finishCard, foldGuestInto, joinCard, resetCard, stampCard } from "@/lib/domain/cards";
 import { isGuestCard } from "@/lib/domain/identity";
 import { checkCode, sendCode, smsTestMode, SmsNotConfigured, SmsRefused } from "@/lib/sms/verify";
@@ -390,6 +390,13 @@ async function codeMatches(phone: string, code: string): Promise<{ ok: boolean; 
   }
 }
 
+/** The first name from the sign-up box, trimmed; null if blank. */
+function cleanFirstName(v: FormDataEntryValue | null): string | null {
+  return String(v ?? "").trim().slice(0, 40) || null;
+}
+
+const NAME_NEEDED = "Enter your first name.";
+
 /** The card this browser holds, following a merge (the page may predate one). Null if it holds none. */
 async function heldCard(shopId: string, cardId: string) {
   if (!(await holdsCard(shopId, cardId))) return null;
@@ -404,6 +411,8 @@ export async function sendPhoneCode(slug: string, cardId: string, _prev: PhoneSt
   if (!shop) return { error: "Shop not found." };
   const card = await heldCard(shop.id, cardId);
   if (!card) return { error: "Open this card on the phone that has it." };
+  // A name goes with the number, so staff can greet and find the person at the counter.
+  if (!cleanFirstName(formData.get("firstName")) && !card.firstName) return { error: NAME_NEEDED };
   const phone = parsePhone(String(formData.get("phone") ?? ""));
   if (!phone) return { error: "Enter a Canadian or US mobile number, like (613) 555-0142." };
   const limited = await smsSendAllowed(shop.id, card.id, phone);
@@ -423,12 +432,15 @@ export async function confirmPhoneCode(slug: string, cardId: string, _prev: Phon
   const phone = parsePhone(String(formData.get("phone") ?? ""));
   if (!phone) return { error: "Enter your number again." };
   const again = { step: "code" as const, phone, display: formatPhone(phone) };
+  const name = card.firstName ? null : cleanFirstName(formData.get("firstName"));
+  if (!card.firstName && !name) return { ...again, error: NAME_NEEDED };
   const code = parseCode(String(formData.get("code") ?? ""));
   if (!code) return { ...again, error: "Enter the 6-digit code from the text." };
   if (!(await checkRateLimit(db, `sms_check:${card.id}`, 10, 60 * 60_000)).allowed) return { ...again, error: "Too many tries. Ask for a new code in a bit." };
   const m = await codeMatches(phone, code);
   if (!m.ok) return { ...again, error: m.error ?? "That code isn't right. Check the text and try again." };
 
+  if (name) await setCardFirstName(db, shop.id, card.id, name);
   const r = await confirmCardPhone(db, shop.id, card.id, phone);
   if (r.status === "phone_taken") {
     // They proved the number, so the card it's on is theirs. A fresh guest card folds into it.
