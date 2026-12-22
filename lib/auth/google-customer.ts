@@ -15,8 +15,6 @@ export type GoogleIntent = {
   slug: string;
   card?: string;
   platform?: "apple" | "google" | "web";
-  then?: string;
-  t?: string;
 };
 export type GoogleProfile = { email: string; firstName: string | null };
 

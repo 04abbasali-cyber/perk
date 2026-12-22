@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { onboardingSchema, shopSettingsSchema, fieldErrors } from "@/lib/validation/shop";
 
-const good = { name: "Blue Bottle", brandColor: "#c96a2b", stampsRequired: "10", rewardText: "Free coffee", stampMode: "barista", customerScanCooldownMin: "15" };
+const good = { name: "Blue Bottle", brandColor: "#c96a2b", stampsRequired: "10", rewardText: "Free coffee" };
 
 describe("shop validation", () => {
   it("accepts valid settings and coerces numbers", () => {

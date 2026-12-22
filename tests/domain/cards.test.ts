@@ -3,10 +3,10 @@ import { confirmTestEmail, createTestDb, fakeShop } from "../helpers/db";
 import { shops, events } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { createCard, lookupCard, stampCard, redeemReward, adjustStamps } from "@/lib/domain/cards";
-import { CardNotFound, CooldownActive, EmailRequired, NoRewardAvailable } from "@/lib/domain/errors";
+import { CardNotFound, EmailRequired, NoRewardAvailable } from "@/lib/domain/errors";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
-let shopA: string, shopB: string, customerShop: string, tieredShop: string;
+let shopA: string, shopB: string, tieredShop: string;
 const barista = { source: "barista_scan" as const, actor: "staff" };
 const T0 = new Date("2026-03-01T10:00:00Z");
 const at = (s: number) => new Date(T0.getTime() + s * 1000);
@@ -15,7 +15,6 @@ beforeAll(async () => {
   t = await createTestDb();
   [{ id: shopA }] = await t.db.insert(shops).values(fakeShop({ slug: "a", stampsRequired: 5 })).returning({ id: shops.id });
   [{ id: shopB }] = await t.db.insert(shops).values(fakeShop({ slug: "b" })).returning({ id: shops.id });
-  [{ id: customerShop }] = await t.db.insert(shops).values(fakeShop({ slug: "c", stampMode: "customer", customerScanCooldownMin: 15 })).returning({ id: shops.id });
   [{ id: tieredShop }] = await t.db
     .insert(shops)
     .values(fakeShop({ slug: "t", stampsRequired: 10, rewardText: "Free gelato", rewardTiers: [{ stamps: 5, reward: "Free coffee" }] }))
@@ -83,16 +82,6 @@ describe("stampCard", () => {
     expect(dup.card.stamps).toBe(1);
     expect(dup.events).toHaveLength(0);
     const ok = await stampCard(t.db, shopA, card.id, barista, at(6));
-    expect(ok.card.stamps).toBe(2);
-  });
-  it("enforces cooldown for customer scans", async () => {
-    const { card } = await createCard(t.db, customerShop);
-    await stampCard(t.db, customerShop, card.id, { source: "customer_scan" }, at(0));
-    await expect(stampCard(t.db, customerShop, card.id, { source: "customer_scan" }, at(14 * 60))).rejects.toBeInstanceOf(CooldownActive);
-    try { await stampCard(t.db, customerShop, card.id, { source: "customer_scan" }, at(60)); } catch (e) {
-      expect((e as CooldownActive).retryAt.toISOString()).toBe(at(15 * 60).toISOString());
-    }
-    const ok = await stampCard(t.db, customerShop, card.id, { source: "customer_scan" }, at(15 * 60));
     expect(ok.card.stamps).toBe(2);
   });
   it("rejects a card from another shop", async () => {

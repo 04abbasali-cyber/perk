@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireShop } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
-import { rotateQrSecret, rotateStaffPin, updateShopSettings } from "@/lib/db/queries/shops";
+import { rotateStaffPin, updateShopSettings } from "@/lib/db/queries/shops";
 import { fieldErrors, formToObject, shopSettingsSchema, SETTINGS_KEYS, type FieldErrors } from "@/lib/validation/shop";
 import { checkImageUrls } from "@/lib/storage/logos";
 import { passContentChanged, scheduleShopWalletUpdate } from "@/lib/wallet";
@@ -28,11 +28,5 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
 export async function rotatePin(): Promise<void> {
   const { shop } = await requireShop();
   await rotateStaffPin(db, shop.id);
-  revalidatePath("/dashboard", "layout");
-}
-
-export async function rotateQr(): Promise<void> {
-  const { shop } = await requireShop();
-  await rotateQrSecret(db, shop.id);
   revalidatePath("/dashboard", "layout");
 }

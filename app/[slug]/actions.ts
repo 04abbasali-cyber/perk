@@ -56,7 +56,7 @@ export type JoinState = {
 };
 
 /** Sign-up form: create the card (or email the existing one's link), then open the chosen wallet. */
-export async function joinShop(slug: string, then: string | undefined, token: string | undefined, _prev: JoinState, formData: FormData): Promise<JoinState> {
+export async function joinShop(slug: string, _prev: JoinState, formData: FormData): Promise<JoinState> {
   const shop = await getShopBySlug(db, slug);
   if (!shop) redirect("/");
   // This phone already has a card here (e.g. the form was left open in another tab): open that one
@@ -65,7 +65,7 @@ export async function joinShop(slug: string, then: string | undefined, token: st
   const already = heldId ? await resolveCard(db, shop.id, heldId) : null;
   if (already) {
     const p = String(formData.get("platform") ?? "web");
-    redirect(afterUrl(slug, already.id, then, token, cardUrl(slug, already.id, p === "apple" || p === "google" ? p : "web")));
+    redirect(cardUrl(slug, already.id, p === "apple" || p === "google" ? p : "web"));
   }
   const values = {
     firstName: String(formData.get("firstName") ?? ""),
@@ -114,7 +114,7 @@ export async function joinShop(slug: string, then: string | undefined, token: st
   } catch (e) {
     console.error("[email] join confirm failed", e);
   }
-  redirect(afterUrl(slug, r.card.id, then, token, cardUrl(slug, r.card.id, f.platform)));
+  redirect(cardUrl(slug, r.card.id, f.platform));
 }
 
 /**
@@ -126,30 +126,18 @@ function cardUrl(slug: string, cardId: string, platform: "apple" | "google" | "w
   return platform === "web" ? `/${slug}/card/${cardId}` : `/${slug}/card/${cardId}?add=${platform}`;
 }
 
-function afterUrl(slug: string, _cardId: string, then: string | undefined, token: string | undefined, fallback: string): string {
-  if (then === "scan" && token) return `/${slug}/scan?t=${encodeURIComponent(token)}`;
-  return fallback;
-}
-
 async function issue(slug: string, platform: "apple" | "google" | "web"): Promise<string> {
   const { cardId, reused } = await getOrCreateCard(slug);
   track("card_issued", { platform, reused }, { shopSlug: slug });
   return cardId;
 }
 
-export async function issueApple(slug: string, then?: string, token?: string): Promise<void> {
-  const cardId = await issue(slug, "apple");
-  redirect(afterUrl(slug, cardId, then, token, cardUrl(slug, cardId, "apple")));
+export async function issueApple(slug: string): Promise<void> {
+  redirect(cardUrl(slug, await issue(slug, "apple"), "apple"));
 }
 
-export async function issueGoogle(slug: string, then?: string, token?: string): Promise<void> {
-  const cardId = await issue(slug, "google");
-  redirect(afterUrl(slug, cardId, then, token, cardUrl(slug, cardId, "google")));
-}
-
-export async function issueWeb(slug: string, then?: string, token?: string): Promise<void> {
-  const cardId = await issue(slug, "web");
-  redirect(afterUrl(slug, cardId, then, token, `/${slug}/card/${cardId}`));
+export async function issueGoogle(slug: string): Promise<void> {
+  redirect(cardUrl(slug, await issue(slug, "google"), "google"));
 }
 
 /** Single-use link that opens a card on whichever phone taps it (sent only to the card's email). */

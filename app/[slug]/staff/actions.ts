@@ -13,8 +13,6 @@ import { cardQrIsCurrent, parseCardQr } from "@/lib/security/card-tokens";
 import { resolveCard } from "@/lib/db/queries/cards";
 import type { Shop } from "@/lib/db/schema";
 import { track } from "@/lib/analytics";
-import { getEnv } from "@/lib/env";
-import { signCounterToken } from "@/lib/security/hmac";
 
 export type ActionResult = CardView | { error: string; recentAt?: string };
 export type NameMatch = { id: string; firstName: string; shortCode: string; stamps: number; /** Last four digits of the saved number, if any. */ phoneLast4: string | null };
@@ -45,12 +43,6 @@ export async function enterStaffPin(slug: string, _prev: PinState, formData: For
   }
   await grantStaffAccess(shop);
   return {};
-}
-
-/** The counter screen asks for a fresh self-stamp link every 30 seconds (staff devices only). */
-export async function counterScanUrl(slug: string): Promise<string> {
-  const shop = await requireStaffShop(slug);
-  return `${getEnv().NEXT_PUBLIC_APP_URL}/${shop.slug}/scan?t=${signCounterToken(shop.qrSecret, shop.slug)}`;
 }
 
 export async function leaveStaffMode(slug: string): Promise<void> {

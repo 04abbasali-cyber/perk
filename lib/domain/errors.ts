@@ -10,11 +10,6 @@ export class CardNotFound extends DomainError {
 export class ShopNotFound extends DomainError {
   constructor() { super("shop_not_found", "Shop not found."); }
 }
-export class CooldownActive extends DomainError {
-  constructor(public readonly retryAt: Date) {
-    super("cooldown_active", "This card was stamped recently.");
-  }
-}
 export class RecentlyStamped extends DomainError {
   constructor(public readonly lastAt: Date) {
     super("recently_stamped", "This card was stamped a few minutes ago.");

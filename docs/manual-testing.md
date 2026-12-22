@@ -39,12 +39,6 @@ Things that need a real device or a real third-party account. Run before each re
 - [ ] Double-tap +1 within 5 s → "Already stamped a moment ago", count unchanged.
 - [ ] Refresh PIN in Settings → staff device is bounced to the PIN form.
 
-## Customer-scan mode
-- [ ] Switch shop to customer mode; print "Scan to stamp" sheet.
-- [ ] Scan without a card → "Get your card first" → get card → redirected back and stamped in one flow.
-- [ ] Scan again inside cooldown → "Already stamped… after HH:MM".
-- [ ] Refresh stamp QR in Settings → old poster shows "no longer valid".
-
 ## Dashboard
 - [ ] Customers search by code and by email; adjust −2 with a note → activity shows "Adjusted −2" with owner email.
 - [ ] Lower stamps-required below a card's progress → that card is clamped to N−1.

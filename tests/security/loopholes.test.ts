@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createTestDb } from "../helpers/db";
 import { cardPassLink, passLinkKeyIsCurrent } from "@/lib/security/card-tokens";
-import { signCounterToken, signScanToken, verifyCounterToken, verifyShopScan, COUNTER_TOKEN_MS } from "@/lib/security/hmac";
 import { STAFF_PIN_SHOP_LIMIT, checkRateLimit, isRateLimited, pruneRateLimits, staffPinFailKey } from "@/lib/security/rate-limit";
 import { createShopForOwner } from "@/lib/db/queries/shops";
 import { createCard, stampCard } from "@/lib/domain/cards";
@@ -21,24 +20,6 @@ describe("pass link", () => {
     expect(passLinkKeyIsCurrent({ ...card, lastStampedAt: new Date("2026-12-02T10:00:00Z") }, key)).toBe(false);
     expect(passLinkKeyIsCurrent({ ...card, id: "99999999-2222-3333-4444-555555555555" }, key)).toBe(false);
     expect(passLinkKeyIsCurrent(card, "nope")).toBe(false);
-  });
-});
-
-describe("counter screen code", () => {
-  const now = new Date("2026-12-01T10:00:00Z");
-  it("works for about a minute, then expires", () => {
-    const tok = signCounterToken("s", "cafe", now);
-    expect(verifyCounterToken("s", "cafe", tok, now)).toBe(true);
-    expect(verifyCounterToken("s", "cafe", tok, new Date(now.getTime() + 2 * COUNTER_TOKEN_MS))).toBe(true);
-    expect(verifyCounterToken("s", "cafe", tok, new Date(now.getTime() + 4 * COUNTER_TOKEN_MS))).toBe(false);
-    expect(verifyCounterToken("s", "other", tok, now)).toBe(false);
-    expect(verifyCounterToken("s2", "cafe", tok, now)).toBe(false);
-  });
-  it("screen mode refuses the old printed QR", () => {
-    const printed = signScanToken("s", "cafe");
-    expect(verifyShopScan({ slug: "cafe", qrSecret: "s", counterQr: "printed" }, printed, now)).toBe(true);
-    expect(verifyShopScan({ slug: "cafe", qrSecret: "s", counterQr: "screen" }, printed, now)).toBe(false);
-    expect(verifyShopScan({ slug: "cafe", qrSecret: "s", counterQr: "screen" }, signCounterToken("s", "cafe", now), now)).toBe(true);
   });
 });
 

@@ -2,7 +2,7 @@ import { requireShop } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { Card, CardTitle } from "@/components/ui/card";
 import { SettingsForm } from "./form";
-import { rotatePin, rotateQr } from "./actions";
+import { rotatePin } from "./actions";
 import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Settings" };
@@ -23,7 +23,7 @@ export default async function SettingsPage() {
         <p className="mt-1 text-sm text-ink-muted">Fixed once created. It&rsquo;s printed on your posters.</p>
       </Card>
 
-      <SettingsForm shop={{ name: shop.name, brandColor: shop.brandColor, stampsRequired: shop.stampsRequired, rewardText: shop.rewardText, rewardTiers: shop.rewardTiers, stampStyle: shop.stampStyle, pattern: shop.pattern, stampLook: shop.stampLook, stampColor: shop.stampColor, coverUrl: shop.coverUrl, photoMood: shop.photoMood, stampImageUrl: shop.stampImageUrl, welcomeStamps: shop.welcomeStamps, stampMode: shop.stampMode, customerScanCooldownMin: shop.customerScanCooldownMin, counterQr: shop.counterQr, logoUrl: shop.logoUrl, nearbyAlerts: shop.nearbyAlerts, coordinates: shop.latitude != null && shop.longitude != null ? `${shop.latitude}, ${shop.longitude}` : "", nearbyText: shop.nearbyText ?? "" }} />
+      <SettingsForm shop={{ name: shop.name, brandColor: shop.brandColor, stampsRequired: shop.stampsRequired, rewardText: shop.rewardText, rewardTiers: shop.rewardTiers, stampStyle: shop.stampStyle, pattern: shop.pattern, stampLook: shop.stampLook, stampColor: shop.stampColor, coverUrl: shop.coverUrl, photoMood: shop.photoMood, stampImageUrl: shop.stampImageUrl, welcomeStamps: shop.welcomeStamps, logoUrl: shop.logoUrl, nearbyAlerts: shop.nearbyAlerts, coordinates: shop.latitude != null && shop.longitude != null ? `${shop.latitude}, ${shop.longitude}` : "", nearbyText: shop.nearbyText ?? "" }} />
 
       <Card className="space-y-4">
         <CardTitle>Staff access</CardTitle>
@@ -38,16 +38,6 @@ export default async function SettingsPage() {
         </div>
         <p className="text-xs text-ink-muted">Refreshing signs out every staff device. Share the new PIN with your team.</p>
       </Card>
-
-      {shop.stampMode === "customer" && (
-        <Card className="space-y-3">
-          <CardTitle>Stamp QR</CardTitle>
-          <p className="text-sm text-ink-soft">If a “Scan to stamp” poster leaks online, refresh it. Old posters stop working immediately; reprint from the Print page.</p>
-          <form action={rotateQr}>
-            <Button type="submit" variant="danger">Refresh stamp QR</Button>
-          </form>
-        </Card>
-      )}
     </div>
   );
 }

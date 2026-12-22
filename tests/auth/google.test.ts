@@ -128,7 +128,7 @@ describe("applyGoogleIntent", () => {
 });
 
 describe("claimDraft", () => {
-  const draft: ShopDraftData = { name: "Rosewood", brandColor: "#3f5a2f", stampStyle: "heart", stampsRequired: 8, rewardText: "A free latte", welcomeStamps: 1, slug: "rosewood", stampMode: "barista" };
+  const draft: ShopDraftData = { name: "Rosewood", brandColor: "#3f5a2f", stampStyle: "heart", stampsRequired: 8, rewardText: "A free latte", welcomeStamps: 1, slug: "rosewood" };
   it("moves a design saved before Google sign-in onto the owner's email", async () => {
     const { db } = await createTestDb();
     await saveDraft(db, "pending:abc", draft);

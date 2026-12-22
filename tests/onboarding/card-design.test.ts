@@ -36,7 +36,7 @@ describe("card design", () => {
   });
 
   it("rejects a head start as big as the card", () => {
-    const base = { name: "Rosewood", brandColor: "#3f5a2f", stampsRequired: 5, rewardText: "A latte", stampMode: "barista", slug: "rosewood" };
+    const base = { name: "Rosewood", brandColor: "#3f5a2f", stampsRequired: 5, rewardText: "A latte", slug: "rosewood" };
     expect(onboardingSchema.safeParse({ ...base, welcomeStamps: 5 }).success).toBe(false);
     const ok = onboardingSchema.safeParse({ ...base, welcomeStamps: 2 });
     expect(ok.success && ok.data.stampStyle).toBe("cup");
@@ -53,15 +53,15 @@ describe("card design", () => {
 
   it("carries the look in presets and the forms", () => {
     expect(presetDesign("night")).toMatchObject({ pattern: "dots", stampLook: "floating", stampColor: "#d49a2a" });
-    const base = { name: "Rosewood", brandColor: "#3f5a2f", stampsRequired: 8, rewardText: "A latte", stampMode: "barista", slug: "rosewood" };
+    const base = { name: "Rosewood", brandColor: "#3f5a2f", stampsRequired: 8, rewardText: "A latte", slug: "rosewood" };
     const ok = onboardingSchema.parse({ ...base, pattern: "gingham", stampLook: "inked", stampColor: "" });
     expect(ok).toMatchObject({ pattern: "gingham", stampLook: "inked", stampColor: null });
     expect(onboardingSchema.safeParse({ ...base, pattern: "plaid" }).success).toBe(false);
     expect(onboardingSchema.safeParse({ ...base, stampColor: "red" }).success).toBe(false);
-    const settings = shopSettingsSchema.parse({ ...base, customerScanCooldownMin: "15", stampColor: "#D49A2A", coverUrl: "", photoMood: "moody" });
+    const settings = shopSettingsSchema.parse({ ...base, stampColor: "#D49A2A", coverUrl: "", photoMood: "moody" });
     expect(settings).toMatchObject({ stampColor: "#d49a2a", coverUrl: null, pattern: "none", photoMood: "moody" });
     // Not posted at all: left as it is.
-    expect(shopSettingsSchema.parse({ ...base, customerScanCooldownMin: "15" }).coverUrl).toBeUndefined();
+    expect(shopSettingsSchema.parse({ ...base }).coverUrl).toBeUndefined();
     expect(onboardingSchema.safeParse({ ...base, stampImageUrl: "javascript:alert(1)" }).success).toBe(false);
     expect(onboardingSchema.safeParse({ ...base, photoMood: "neon" }).success).toBe(false);
   });

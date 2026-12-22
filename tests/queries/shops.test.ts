@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createTestDb } from "../helpers/db";
-import { createShopForOwner, getShopBySlug, getShopForOwnerEmail, updateShopSettings, rotateStaffPin, rotateQrSecret, publicShop } from "@/lib/db/queries/shops";
+import { createShopForOwner, getShopBySlug, getShopForOwnerEmail, updateShopSettings, rotateStaffPin, publicShop } from "@/lib/db/queries/shops";
 import { InvalidSlug, SlugTaken } from "@/lib/domain/errors";
 import { createCard, adjustStamps } from "@/lib/domain/cards";
 import { getCard } from "@/lib/db/queries/cards";
@@ -35,11 +35,9 @@ describe("shops", () => {
     expect(after.stamps).toBe(4);
     expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
   });
-  it("rotates pin and qr secret", async () => {
+  it("rotates pin", async () => {
     const shop = await createShopForOwner(t.db, "r@d.e", { name: "Rot", slug: "rotate" });
     const p = await rotateStaffPin(t.db, shop.id);
     expect(p.staffPinVersion).toBe(2);
-    const q = await rotateQrSecret(t.db, shop.id);
-    expect(q.qrSecret).not.toBe(shop.qrSecret);
   });
 });

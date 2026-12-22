@@ -4,7 +4,7 @@ import { deleteDraft, DRAFT_TTL_MS, getDraft, isSlugTaken, saveDraft } from "@/l
 import { createShopForOwner } from "@/lib/db/queries/shops";
 import type { ShopDraftData } from "@/lib/db/schema";
 
-const draft: ShopDraftData = { name: "Rosewood", brandColor: "#3f5a2f", stampStyle: "heart", stampsRequired: 8, rewardText: "A free latte", welcomeStamps: 1, slug: "rosewood", stampMode: "barista" };
+const draft: ShopDraftData = { name: "Rosewood", brandColor: "#3f5a2f", stampStyle: "heart", stampsRequired: 8, rewardText: "A free latte", welcomeStamps: 1, slug: "rosewood" };
 
 describe("shop drafts", () => {
   it("saves by email, case-insensitively, and overwrites on resave", async () => {
@@ -28,7 +28,7 @@ describe("shop drafts", () => {
   it("reports taken slugs", async () => {
     const { db } = await createTestDb();
     expect(await isSlugTaken(db, "rosewood")).toBe(false);
-    await createShopForOwner(db, "a@x.test", { name: "Rosewood", brandColor: "#3f5a2f", stampsRequired: 8, rewardText: "Latte", stampMode: "barista", customerScanCooldownMin: 15, slug: "rosewood" });
+    await createShopForOwner(db, "a@x.test", { name: "Rosewood", brandColor: "#3f5a2f", stampsRequired: 8, rewardText: "Latte", slug: "rosewood" });
     expect(await isSlugTaken(db, "Rosewood")).toBe(true);
   });
 });

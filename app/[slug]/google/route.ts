@@ -25,7 +25,6 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/[slug]/google">)
     slug,
     ...(q.get("card") ? { card: q.get("card")! } : {}),
     ...(doRaw === "join" ? { platform } : {}),
-    ...(q.get("then") === "scan" && q.get("t") ? { then: "scan", t: q.get("t")! } : {}),
   };
 
   const nonce = randomBytes(16).toString("base64url");

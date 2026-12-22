@@ -7,11 +7,10 @@ import { CardPreview } from "@/components/card-designer/card-preview";
 import { BrandLogo } from "@/components/brand-logo";
 import { DEFAULT_DESIGN, type CardDesign } from "@/lib/card-design";
 import { slugify } from "@/lib/slug";
-import type { StampMode } from "@/lib/db/schema";
 import { checkSlug, createShopFromFlow, saveDraftAndContinueWithGoogle, saveDraftAndSendLink, type FlowState, type SlugCheck } from "./actions";
 import { GoogleButton, OrDivider } from "@/components/google-button";
 
-export type FlowSeed = { design: CardDesign; slug?: string; stampMode?: StampMode };
+export type FlowSeed = { design: CardDesign; slug?: string };
 
 type Props = {
   appHost: string;
@@ -29,7 +28,7 @@ type Props = {
 
 const STEPS = ["Design", "Your link", "Save"] as const;
 const STORE_KEY = "punchline:start:v1";
-type Stored = { design: CardDesign; slug: string; slugTouched: boolean; mode: StampMode; step: number };
+type Stored = { design: CardDesign; slug: string; slugTouched: boolean; step: number };
 
 const noop = () => () => {};
 /** Render nothing on the server: the flow restores progress from this browser's storage. */
@@ -55,14 +54,13 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = 
     // Older saved progress predates some design fields; fill them from the defaults.
     if (stored && !seedFromUrl) return { ...stored, design: { ...DEFAULT_DESIGN, ...stored.design } };
     const design = { ...DEFAULT_DESIGN, ...(seed?.design ?? {}), name: seed?.design.name || stored?.design.name || "" };
-    return { design, slug: seed?.slug ?? "", slugTouched: Boolean(seed?.slug), mode: seed?.stampMode ?? "barista", step: startAt ?? 0 } satisfies Stored;
+    return { design, slug: seed?.slug ?? "", slugTouched: Boolean(seed?.slug), step: startAt ?? 0 } satisfies Stored;
   });
   const [design, setDesign] = useState<CardDesign>(initial.design);
   const [step, setStep] = useState<number>(Math.min(initial.step, 2));
   const [slugTouched, setSlugTouched] = useState(initial.slugTouched);
   const [manualSlug, setManualSlug] = useState(initial.slug);
   const slug = slugTouched ? manualSlug : slugify(design.name);
-  const [mode, setMode] = useState<StampMode>(initial.mode);
   const [nameError, setNameError] = useState<string | null>(null);
   const [attention, setAttention] = useState(0);
   const [slugCheck, setSlugCheck] = useState<SlugCheck & { for: string } | null>(null);
@@ -79,9 +77,9 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = 
   // Keep progress so a refresh or a detour to the homepage doesn't lose the design.
   useEffect(() => {
     if (signedIn || draftState.sentTo) return;
-    const data: Stored = { design, slug: manualSlug, slugTouched, mode, step };
+    const data: Stored = { design, slug: manualSlug, slugTouched, step };
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch { /* private mode */ }
-  }, [design, manualSlug, slugTouched, mode, step, signedIn, draftState.sentTo]);
+  }, [design, manualSlug, slugTouched, step, signedIn, draftState.sentTo]);
   useEffect(() => {
     if (draftState.sentTo) try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ }
   }, [draftState.sentTo]);
@@ -106,7 +104,7 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = 
     const k = Object.keys(state.errors);
     const t = setTimeout(() => {
       if (k.some((x) => ["name", "brandColor", "stampStyle", "pattern", "stampLook", "stampColor", "logoUrl", "coverUrl", "photoMood", "stampImageUrl", "stampsRequired", "rewardText", "welcomeStamps"].includes(x))) setStep(0);
-      else if (k.includes("slug") || k.includes("stampMode")) setStep(1);
+      else if (k.includes("slug")) setStep(1);
     }, 0);
     return () => clearTimeout(t);
   }, [state.errors]);
@@ -143,8 +141,6 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = 
       <input type="hidden" name="rewardText" value={design.rewardText} />
       <input type="hidden" name="welcomeStamps" value={design.welcomeStamps} />
       <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="stampMode" value={mode} />
-      <input type="hidden" name="customerScanCooldownMin" value={15} />
     </>
   );
 
@@ -185,12 +181,9 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = 
                 {slugStatus?.ok === false ? <p className="text-sm text-danger">{slugStatus.message}</p> : errors.slug ? <p className="text-sm text-danger">{errors.slug}</p> : <p className="text-sm text-ink-muted">Printed on your counter stand. It can&rsquo;t be changed later.</p>}
               </div>
 
-              <div className="space-y-3">
+              <div className="border-t border-line pt-5">
                 <p className="text-sm font-semibold">How stamps get added</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <ModeCard on={mode === "barista"} onClick={() => setMode("barista")} title="Staff scan the card" tag="Recommended" body="Your team scans the customer's pass with any phone. Nobody can stamp themselves." />
-                  <ModeCard on={mode === "customer"} onClick={() => setMode("customer")} title="Customers scan a QR" body="A QR on the counter. Customers scan it after paying, once per visit." />
-                </div>
+                <p className="mt-1.5 text-[15px] leading-[1.5] text-ink-soft">Your team scans the customer&rsquo;s card with any phone. Nobody can stamp their own.</p>
               </div>
             </div>
             <aside className="hidden lg:block"><div className="sticky top-8"><CardPreview design={design} className="mx-auto max-w-[380px]" /></div></aside>
@@ -204,7 +197,6 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = 
                 <Summary label="Café" value={design.name} onEdit={() => go(0)} />
                 <Summary label="Card" value={`${design.stampsRequired} stamps · ${design.rewardText}${design.welcomeStamps ? ` · starts with ${design.welcomeStamps}` : ""}`} onEdit={() => go(0)} />
                 <Summary label="Link" value={`${appHost}/${slug}`} mono onEdit={() => go(1)} />
-                <Summary label="Stamping" value={mode === "barista" ? "Staff scan the card" : "Customers scan a QR"} onEdit={() => go(1)} />
               </dl>
 
               {signedIn ? (
@@ -276,18 +268,6 @@ function StepHead({ title, sub }: { title: string; sub: string }) {
       <h1 className="text-[clamp(1.9rem,4vw,2.8rem)] leading-[1.05] text-accent">{title}</h1>
       <p className="mt-2 text-lg text-ink-soft">{sub}</p>
     </div>
-  );
-}
-
-function ModeCard({ on, onClick, title, body, tag }: { on: boolean; onClick: () => void; title: string; body: string; tag?: string }) {
-  return (
-    <button type="button" role="radio" aria-checked={on} onClick={onClick} className={`rounded-2xl border p-4 text-left transition-colors ${on ? "border-accent bg-accent-soft/60 ring-1 ring-accent" : "border-line bg-paper hover:border-ink-muted"}`}>
-      <span className="flex items-center justify-between gap-2">
-        <span className="font-medium">{title}</span>
-        {tag && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-ink">{tag}</span>}
-      </span>
-      <span className="mt-1 block text-sm text-ink-soft">{body}</span>
-    </button>
   );
 }
 

@@ -41,7 +41,7 @@ describe("nearby reminders", () => {
   });
 
   it("settings need a location before reminders can be on", () => {
-    const base = { name: "Cafe", brandColor: "#123456", stampsRequired: "10", rewardText: "Free coffee", stampMode: "barista", customerScanCooldownMin: "15" };
+    const base = { name: "Cafe", brandColor: "#123456", stampsRequired: "10", rewardText: "Free coffee" };
     expect(shopSettingsSchema.safeParse({ ...base, nearbyAlerts: "on" }).success).toBe(false);
     const ok = shopSettingsSchema.parse({ ...base, nearbyAlerts: "on", coordinates: "43.65, -79.38", nearbyText: "" });
     expect(ok).toMatchObject({ nearbyAlerts: true, latitude: 43.65, longitude: -79.38, nearbyText: null });

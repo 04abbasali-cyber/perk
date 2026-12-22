@@ -28,8 +28,6 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
   if (!shop) notFound();
   const pub = publicShop(shop);
   const platform = detectPlatform((await headers()).get("user-agent"));
-  const then = typeof sp.then === "string" ? sp.then : undefined;
-  const token = typeof sp.t === "string" ? sp.t : undefined;
   const error = typeof sp.error === "string" ? sp.error : undefined;
 
   const bonus = rewardTiers(shop).slice(0, -1);
@@ -38,23 +36,22 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
   // New visitors see the head start they'll get; returning ones see their real count.
   const stamps = existing?.stamps ?? Math.min(shop.welcomeStamps, shop.stampsRequired - 1);
 
-  const onApple = issueApple.bind(null, slug, then, token);
-  const onGoogle = issueGoogle.bind(null, slug, then, token);
-  const onJoin = joinShop.bind(null, slug, then, token);
+  const onApple = issueApple.bind(null, slug);
+  const onGoogle = issueGoogle.bind(null, slug);
+  const onJoin = joinShop.bind(null, slug);
   // On a phone whose wallet we support, one tap adds the card (details later, on the card).
-  const instant = !then && (platform === "ios" || (platform === "android" && isGoogleConfigured()));
+  const instant = platform === "ios" || (platform === "android" && isGoogleConfigured());
   const googleHref = (web: boolean) => {
     if (!googleSignInEnabled()) return undefined;
     const p = new URLSearchParams({ do: "join" });
     if (web) p.set("platform", "web");
-    if (then === "scan" && token) { p.set("then", "scan"); p.set("t", token); }
     return `/${slug}/google?${p}`;
   };
 
   const free = `${shop.welcomeStamps} free ${shop.welcomeStamps === 1 ? "stamp" : "stamps"}`;
   const steps = [
     "Add the card. It sits in your phone\u2019s wallet, so there\u2019s no app to get.",
-    shop.stampMode === "barista" ? "Show it when you pay. We stamp it and it updates itself." : "Scan the QR at the counter when you pay. The card updates itself.",
+    "Show it when you pay. We stamp it and it updates itself.",
     `${shop.stampsRequired} stamps, and it\u2019s yours: ${shop.rewardText}.`,
   ];
 

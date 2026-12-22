@@ -1,13 +1,14 @@
 import { and, desc, eq, ilike, isNull, lt, sql } from "drizzle-orm";
 import type { Db, DbOrTx, Tx } from "@/lib/db/client";
 import { cards, consents, events, shops, walletRegistrations, type Card, type Event, type EventSource, type NewCard, type NewEvent, type Shop } from "@/lib/db/schema";
-import { CardNotFound, CooldownActive, EmailRequired, NoRewardAvailable, NothingToUndo, RecentlyStamped, ShopNotFound } from "./errors";
+import { CardNotFound, EmailRequired, NoRewardAvailable, NothingToUndo, RecentlyStamped, ShopNotFound } from "./errors";
 import { applyStamp } from "./tiers";
 import { canRedeem, isGuestCard, phoneShare } from "./identity";
 import { generateShortCode, looksLikeShortCode, normalizeShortCode } from "@/lib/security/short-code";
 import { randomToken } from "@/lib/security/random";
 
-export type Actor = { source: EventSource; actor?: string | null };
+/** Who is changing a card. Never the customer: only staff, the owner or the system. */
+export type Actor = { source: Exclude<EventSource, "customer_scan">; actor?: string | null };
 export type MutationResult = {
   card: Card;
   events: Event[];
@@ -428,11 +429,6 @@ export async function stampCard(db: Db, shopId: string, cardId: string, who: Act
     if (who.source === "barista_scan" && opts.confirmRecent === false && last !== undefined && now.getTime() - last < RECENT_STAMP_CONFIRM_MS) {
       throw new RecentlyStamped(card.lastStampedAt!);
     }
-    if (who.source === "customer_scan" && last !== undefined) {
-      const retryAt = new Date(last + shop.customerScanCooldownMin * 60_000);
-      if (retryAt.getTime() > now.getTime()) throw new CooldownActive(retryAt);
-    }
-
     const step = applyStamp({ stamps: card.stamps, pendingRewards: card.pendingRewards }, shop);
     const pending: NewEvent[] = [{ shopId, cardId, type: "stamp", delta: 1, source: who.source, actor: who.actor ?? null, createdAt: now }];
     if (step.earned) pending.push(rewardEvent(shopId, cardId, who, step.earned, now));

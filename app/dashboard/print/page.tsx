@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { requireShop } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
-import { buildScanUrl } from "@/lib/security/hmac";
 import { Qr } from "@/components/qr";
 import { PrintButton } from "./print-button";
 import { AppleWalletBadge, GoogleWalletBadge } from "@/components/wallet-badges";
@@ -10,17 +9,16 @@ import "./print.css";
 
 export const metadata = { title: "Print" };
 
-type Sheet = "landing" | "scan" | "staff";
+type Sheet = "landing" | "staff";
 
 export default async function PrintPage({ searchParams }: PageProps<"/dashboard/print">) {
   const { shop } = await requireShop();
   const sp = await searchParams;
   const appUrl = getEnv().NEXT_PUBLIC_APP_URL;
-  const sheet: Sheet | null = sp.sheet === "landing" || sp.sheet === "scan" || sp.sheet === "staff" ? sp.sheet : null;
+  const sheet: Sheet | null = sp.sheet === "landing" || sp.sheet === "staff" ? sp.sheet : null;
   const landingUrl = `${appUrl}/${shop.slug}`;
   /** Poster QR / NFC: straight to the wallet on a phone, the shop page anywhere else. */
   const addUrl = `${appUrl}/${shop.slug}/add`;
-  const scanUrl = buildScanUrl(appUrl, shop);
   const staffUrl = `${appUrl}/${shop.slug}/staff`;
   const tiers = rewardTiers(shop);
 
@@ -33,9 +31,6 @@ export default async function PrintPage({ searchParams }: PageProps<"/dashboard/
         </div>
         {sheet === "landing" && (
           <Poster color={shop.brandColor} title={`Get a free ${shop.rewardText.toLowerCase().replace(/^free\s+/, "")}`} subtitle={tiers.length > 1 ? `${tiers.map((t) => `${t.stamps} stamps = ${t.reward}`).join(" · ")} at ${shop.name}` : `Collect ${shop.stampsRequired} stamps at ${shop.name}`} qr={addUrl} footer="Scan, tap Add, done. Your stamp card lives in Apple Wallet or Google Wallet. By adding it you agree to the card terms." url={landingUrl} logoUrl={shop.logoUrl} name={shop.name} walletBadges />
-        )}
-        {sheet === "scan" && (
-          <Poster color={shop.brandColor} title="Scan to stamp" subtitle={`One stamp per visit · ${tiers.map((t) => `${t.stamps} stamps = ${t.reward}`).join(" · ")}`} qr={scanUrl} footer="Bought a coffee? Scan this with your phone camera to add a stamp to your card." url={landingUrl} logoUrl={shop.logoUrl} name={shop.name} />
         )}
         {sheet === "staff" && (
           <div className="rounded-3xl border border-line bg-paper p-10 text-ink">
@@ -65,8 +60,6 @@ export default async function PrintPage({ searchParams }: PageProps<"/dashboard/
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <SheetCard href="/dashboard/print?sheet=landing" title="Customer poster" body="Display this poster for customers to add a new digital loyalty card to their Wallet." />
-        {shop.stampMode === "customer" && shop.counterQr === "printed" && <SheetCard href="/dashboard/print?sheet=scan" title="Scan-to-stamp poster" body="The QR customers scan after buying. Refresh it in Settings if it leaks, or switch to the counter screen." />}
-        {shop.stampMode === "customer" && shop.counterQr === "screen" && <SheetCard href={`/${shop.slug}/staff/counter`} title="Counter screen" body="Open this on a tablet or spare phone at the till (staff PIN needed). Its QR changes every 30 seconds." />}
         <SheetCard href="/dashboard/print?sheet=staff" title="Staff instructions" body="Instructions to access staff URL and PIN to scan customer’s cards. Keep this behind the counter." />
       </div>
     </div>

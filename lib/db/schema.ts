@@ -6,7 +6,6 @@ import type { AdapterAccountType } from "next-auth/adapters";
 export const STAMP_MODES = ["barista", "customer"] as const;
 /** Self-stamp QR: a printed poster (fixed code) or a counter screen whose code changes every 30 seconds. */
 export const COUNTER_QR_MODES = ["printed", "screen"] as const;
-export type StampMode = (typeof STAMP_MODES)[number];
 
 /** Visual template for the stamp cells (web card, staff scanner, Apple Wallet strip). */
 export const STAMP_STYLES = ["check", "star", "heart", "cup", "bean", "croissant", "donut", "cookie", "cake", "icecream", "leaf", "sparkle", "flower", "sun", "moon", "paw", "smile"] as const;
@@ -49,6 +48,7 @@ export const shops = pgTable("shops", {
   photoMood: text("photo_mood", { enum: PHOTO_MOODS }).notNull().default("natural"),
   /** Optional image used as the stamp (a logo or anything round-ish). Overrides stampStyle. */
   stampImageUrl: text("stamp_image_url"),
+  /** Unused since customers can no longer stamp their own card: this, the cooldown, counter_qr and qr_secret. */
   stampMode: text("stamp_mode", { enum: STAMP_MODES }).notNull().default("barista"),
   customerScanCooldownMin: integer("customer_scan_cooldown_min").notNull().default(15),
   counterQr: text("counter_qr", { enum: COUNTER_QR_MODES }).notNull().default("printed"),
@@ -91,7 +91,6 @@ export type ShopDraftData = {
   rewardText: string;
   welcomeStamps: number;
   slug: string;
-  stampMode: StampMode;
 };
 
 export const shopDrafts = pgTable("shop_drafts", {
@@ -163,6 +162,7 @@ export const cards = pgTable(
 
 export const EVENT_TYPES = ["card_created", "stamp", "reward_earned", "redeem", "adjust"] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
+/** customer_scan: only on old history. Customers can't stamp their own card any more. */
 export const EVENT_SOURCES = ["barista_scan", "customer_scan", "owner_adjust", "system"] as const;
 export type EventSource = (typeof EVENT_SOURCES)[number];
 

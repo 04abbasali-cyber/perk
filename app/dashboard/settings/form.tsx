@@ -25,9 +25,6 @@ type ShopSettings = {
   photoMood: PhotoMood;
   stampImageUrl: string | null;
   welcomeStamps: number;
-  stampMode: "barista" | "customer";
-  customerScanCooldownMin: number;
-  counterQr: "printed" | "screen";
   logoUrl: string | null;
   nearbyAlerts: boolean;
   coordinates: string;
@@ -47,7 +44,6 @@ export function SettingsForm({ shop }: { shop: ShopSettings }) {
   const dirty = edits !== (state.ok ? submitted : 0);
   const setDesign = (d: CardDesign) => { setDesignState(d); touch(); };
   const setTiers: typeof setTiersState = (v) => { setTiersState(v); touch(); };
-  const [mode, setMode] = useState(shop.stampMode);
   const [nearby, setNearby] = useState(shop.nearbyAlerts);
   const e = state.errors ?? {};
 
@@ -107,29 +103,6 @@ export function SettingsForm({ shop }: { shop: ShopSettings }) {
             )}
           </div>
         </CardDesigner>
-      </Card>
-
-      <Card className="space-y-5">
-        <CardTitle>Stamping</CardTitle>
-        <Field label="How stamps are added" htmlFor="stampMode" error={e.stampMode}>
-          <Select id="stampMode" name="stampMode" value={mode} onChange={(ev) => setMode(ev.target.value as "barista" | "customer")}>
-            <option value="barista">Baristas scan the customer&rsquo;s card (recommended)</option>
-            <option value="customer">Customers scan a QR at the counter</option>
-          </Select>
-        </Field>
-        <Field label="Cooldown between customer self-stamps" htmlFor="customerScanCooldownMin" error={e.customerScanCooldownMin} hint={mode === "barista" ? "Only used in customer-scan mode." : undefined}>
-          <Select id="customerScanCooldownMin" name="customerScanCooldownMin" defaultValue={shop.customerScanCooldownMin}>
-            {[5, 10, 15, 30, 60, 120, 240].map((m) => <option key={m} value={m}>{m >= 60 ? `${m / 60} hour${m > 60 ? "s" : ""}` : `${m} minutes`}</option>)}
-          </Select>
-        </Field>
-        {mode === "customer" && (
-          <Field label="Counter QR" htmlFor="counterQr" hint="A printed QR never changes, so a photo of it works from home (once per cooldown). The counter screen shows a code that changes every 30 seconds: open it on a tablet or old phone at the till.">
-            <Select id="counterQr" name="counterQr" defaultValue={shop.counterQr}>
-              <option value="printed">Printed poster</option>
-              <option value="screen">Counter screen, changes every 30 seconds (safer)</option>
-            </Select>
-          </Field>
-        )}
       </Card>
 
       <Card className="space-y-5">

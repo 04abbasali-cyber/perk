@@ -42,7 +42,7 @@ describe("staff undo", () => {
     expect(r.card.pendingRewards).toEqual([]);
   });
 
-  it("refuses after the window, after a redeem, and for customer self-scans", async () => {
+  it("refuses after the window and after a redeem", async () => {
     const shop = await createShopForOwner(t.db, "u3@x.y", { name: "U3", slug: "undo-three", stampsRequired: 2 });
     const { card } = await createCard(t.db, shop.id);
     const now = new Date();
@@ -53,10 +53,6 @@ describe("staff undo", () => {
     await confirmTestEmail(t.db, card.id);
     await redeemReward(t.db, shop.id, card.id, staff, new Date(now.getTime() + 20 * MIN + 1000));
     await expect(undoLastStamp(t.db, shop.id, card.id, staff, new Date(now.getTime() + 20 * MIN + 2000))).rejects.toBeInstanceOf(NothingToUndo);
-
-    const { card: self } = await createCard(t.db, shop.id);
-    await stampCard(t.db, shop.id, self.id, { source: "customer_scan" }, now);
-    await expect(undoLastStamp(t.db, shop.id, self.id, staff, new Date(now.getTime() + 1000))).rejects.toBeInstanceOf(NothingToUndo);
   });
 });
 

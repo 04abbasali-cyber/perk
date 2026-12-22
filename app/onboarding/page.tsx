@@ -38,7 +38,7 @@ export default async function OnboardingPage() {
   if (pending) await claimDraft(db, pending, email);
   const draft = await getDraft(db, email);
   const seed = draft
-    ? { design: { name: draft.name, brandColor: draft.brandColor, stampStyle: draft.stampStyle, pattern: draft.pattern ?? "none", stampLook: draft.stampLook ?? "classic", stampColor: draft.stampColor ?? null, logoUrl: draft.logoUrl ?? null, coverUrl: draft.coverUrl ?? null, photoMood: draft.photoMood ?? "natural", stampImageUrl: draft.stampImageUrl ?? null, stampsRequired: draft.stampsRequired, rewardText: draft.rewardText, welcomeStamps: draft.welcomeStamps }, slug: draft.slug, stampMode: draft.stampMode }
+    ? { design: { name: draft.name, brandColor: draft.brandColor, stampStyle: draft.stampStyle, pattern: draft.pattern ?? "none", stampLook: draft.stampLook ?? "classic", stampColor: draft.stampColor ?? null, logoUrl: draft.logoUrl ?? null, coverUrl: draft.coverUrl ?? null, photoMood: draft.photoMood ?? "natural", stampImageUrl: draft.stampImageUrl ?? null, stampsRequired: draft.stampsRequired, rewardText: draft.rewardText, welcomeStamps: draft.welcomeStamps }, slug: draft.slug }
     : null;
   return (
     <main className="flex flex-1 flex-col">

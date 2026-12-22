@@ -53,8 +53,8 @@ export async function saveDraftAndSendLink(_prev: FlowState, formData: FormData)
     if (isDomainError(e)) return { errors: { email: e.message } };
     throw e;
   }
-  const { name, brandColor, stampStyle, pattern, stampLook, stampColor, logoUrl, coverUrl, photoMood, stampImageUrl, stampsRequired, rewardText, welcomeStamps, slug, stampMode } = parsed.data;
-  await saveDraft(db, email.data, { name, brandColor, stampStyle, pattern, stampLook, stampColor, logoUrl: logoUrl ?? null, coverUrl: coverUrl ?? null, photoMood, stampImageUrl: stampImageUrl ?? null, stampsRequired, rewardText, welcomeStamps, slug, stampMode });
+  const { name, brandColor, stampStyle, pattern, stampLook, stampColor, logoUrl, coverUrl, photoMood, stampImageUrl, stampsRequired, rewardText, welcomeStamps, slug } = parsed.data;
+  await saveDraft(db, email.data, { name, brandColor, stampStyle, pattern, stampLook, stampColor, logoUrl: logoUrl ?? null, coverUrl: coverUrl ?? null, photoMood, stampImageUrl: stampImageUrl ?? null, stampsRequired, rewardText, welcomeStamps, slug });
   await signIn("resend", { email: email.data, redirectTo: "/onboarding", redirect: false });
   track("design_saved", { stamps: stampsRequired, style: stampStyle, pattern, look: stampLook, has_logo: !!logoUrl, has_photo: !!coverUrl, own_stamp: !!stampImageUrl }, { shopSlug: slug, distinctId: email.data });
   return { sentTo: email.data };
@@ -71,9 +71,9 @@ export async function saveDraftAndContinueWithGoogle(_prev: FlowState, formData:
   const rl = await checkRateLimit(db, `draft:${await clientIp()}`, 10, 60 * 60_000);
   if (!rl.allowed) return { errors: { email: "Too many tries from this network. Wait a bit and try again." } };
 
-  const { name, brandColor, stampStyle, pattern, stampLook, stampColor, logoUrl, coverUrl, photoMood, stampImageUrl, stampsRequired, rewardText, welcomeStamps, slug, stampMode } = parsed.data;
+  const { name, brandColor, stampStyle, pattern, stampLook, stampColor, logoUrl, coverUrl, photoMood, stampImageUrl, stampsRequired, rewardText, welcomeStamps, slug } = parsed.data;
   const key = `${PENDING_DRAFT_PREFIX}${randomUUID()}`;
-  await saveDraft(db, key, { name, brandColor, stampStyle, pattern, stampLook, stampColor, logoUrl: logoUrl ?? null, coverUrl: coverUrl ?? null, photoMood, stampImageUrl: stampImageUrl ?? null, stampsRequired, rewardText, welcomeStamps, slug, stampMode });
+  await saveDraft(db, key, { name, brandColor, stampStyle, pattern, stampLook, stampColor, logoUrl: logoUrl ?? null, coverUrl: coverUrl ?? null, photoMood, stampImageUrl: stampImageUrl ?? null, stampsRequired, rewardText, welcomeStamps, slug });
   (await cookies()).set(PENDING_DRAFT_COOKIE, key, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 });
   track("design_saved", { stamps: stampsRequired, style: stampStyle, pattern, look: stampLook, has_logo: !!logoUrl, has_photo: !!coverUrl, own_stamp: !!stampImageUrl, via: "google" }, { shopSlug: slug });
   await signIn("google", { redirectTo: "/onboarding" });

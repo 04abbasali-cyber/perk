@@ -52,7 +52,6 @@ export async function GET(req: NextRequest) {
   if (out.changed) scheduleWalletUpdate(shop, out.changed);
   track("card_google", { intent: intent.do, welcome_granted: out.granted, notice: out.notice ?? null }, { shopSlug: shop.slug });
 
-  if (intent.then === "scan" && intent.t) return NextResponse.redirect(new URL(`/${shop.slug}/scan?t=${encodeURIComponent(intent.t)}`, app));
   const p = new URLSearchParams();
   if (intent.do === "join" && intent.platform && intent.platform !== "web") p.set("add", intent.platform);
   if (out.granted > 0) p.set("welcome", "1");

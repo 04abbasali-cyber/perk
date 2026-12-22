@@ -6,16 +6,16 @@ import { isValidSlug } from "@/lib/slug";
 import { randomPin, randomToken } from "@/lib/security/random";
 
 export type ShopSettingsPatch = Partial<
-  Pick<Shop, "name" | "logoUrl" | "brandColor" | "stampsRequired" | "rewardText" | "rewardTiers" | "stampStyle" | "pattern" | "stampLook" | "stampColor" | "coverUrl" | "photoMood" | "stampImageUrl" | "stampMode" | "customerScanCooldownMin" | "counterQr" | "welcomeStamps" | "nearbyAlerts" | "latitude" | "longitude" | "nearbyText">
+  Pick<Shop, "name" | "logoUrl" | "brandColor" | "stampsRequired" | "rewardText" | "rewardTiers" | "stampStyle" | "pattern" | "stampLook" | "stampColor" | "coverUrl" | "photoMood" | "stampImageUrl" | "welcomeStamps" | "nearbyAlerts" | "latitude" | "longitude" | "nearbyText">
 >;
 
 export type CreateShopInput = { name: string; slug: string } & Omit<ShopSettingsPatch, "name">;
 
-export type PublicShop = Pick<Shop, "id" | "slug" | "name" | "logoUrl" | "brandColor" | "stampsRequired" | "rewardText" | "rewardTiers" | "stampStyle" | "pattern" | "stampLook" | "stampColor" | "coverUrl" | "photoMood" | "stampImageUrl" | "stampMode">;
+export type PublicShop = Pick<Shop, "id" | "slug" | "name" | "logoUrl" | "brandColor" | "stampsRequired" | "rewardText" | "rewardTiers" | "stampStyle" | "pattern" | "stampLook" | "stampColor" | "coverUrl" | "photoMood" | "stampImageUrl">;
 
 export function publicShop(shop: Shop): PublicShop {
-  const { id, slug, name, logoUrl, brandColor, stampsRequired, rewardText, rewardTiers, stampStyle, pattern, stampLook, stampColor, coverUrl, photoMood, stampImageUrl, stampMode } = shop;
-  return { id, slug, name, logoUrl, brandColor, stampsRequired, rewardText, rewardTiers, stampStyle, pattern, stampLook, stampColor, coverUrl, photoMood, stampImageUrl, stampMode };
+  const { id, slug, name, logoUrl, brandColor, stampsRequired, rewardText, rewardTiers, stampStyle, pattern, stampLook, stampColor, coverUrl, photoMood, stampImageUrl } = shop;
+  return { id, slug, name, logoUrl, brandColor, stampsRequired, rewardText, rewardTiers, stampStyle, pattern, stampLook, stampColor, coverUrl, photoMood, stampImageUrl };
 }
 
 export async function createShopForOwner(db: Db, ownerEmail: string, input: CreateShopInput): Promise<Shop> {
@@ -85,11 +85,6 @@ export async function rotateStaffPin(db: DbOrTx, shopId: string): Promise<Shop> 
     .set({ staffPin: randomPin(), staffPinVersion: sql`${shops.staffPinVersion} + 1`, updatedAt: new Date() })
     .where(eq(shops.id, shopId))
     .returning();
-  return shop;
-}
-
-export async function rotateQrSecret(db: DbOrTx, shopId: string): Promise<Shop> {
-  const [shop] = await db.update(shops).set({ qrSecret: randomToken(32), updatedAt: new Date() }).where(eq(shops.id, shopId)).returning();
   return shop;
 }
 
