@@ -267,13 +267,14 @@ export default function MarketingPage() {
         <section className="pl-section pl-notify-section" id="notifications" aria-labelledby="notify-title">
           <div className="pl-section-head pl-notify-head">
             <h2 id="notify-title" className="pl-h2">Right place, right moment. <em>Never spam.</em></h2>
-            <p className="pl-sub">The card speaks up only when it brings them back: as they walk past, when a stamp lands, and when the free drink is ready. No promos, no &ldquo;we miss you&rdquo;, no ads on anyone&rsquo;s lock screen.</p>
+            <p className="pl-sub">The card speaks up only when it brings them back: as they walk past, when a stamp lands, and when the free drink is ready. Got an offer to share? It only goes to people who asked for them, twice a month at most.</p>
           </div>
           <WalkBy />
           <ul className="pl-notify-facts">
             <li><b>Walking past</b><span>Optional, and off until you switch it on. Their phone brings the card up near your door.</span></li>
             <li><b>Stamp added</b><span>Within seconds of the tap at the till.</span></li>
             <li><b>Reward ready</b><span>On the last stamp, so they come back for it.</span></li>
+            <li><b>Your offers</b><span>Double stamps on a slow Tuesday, a free cookie with a latte. Only for customers who turned offers on.</span></li>
           </ul>
         </section>
 
@@ -315,7 +316,7 @@ export default function MarketingPage() {
             <Faq q="Do I need a scanner or a tablet?" a="No. Staff use any phone with a camera. They open the staff page with a PIN, point it at the customer's card and tap +1." />
             <Faq q="Does it work on Android?" a="Yes. iPhones get an Apple Wallet card, Android phones get a Google Wallet card. Same stamps, same rewards." />
             <Faq q="What happens after the 60 days?" a="If you're happy, it's CA$39 a month. If not, we switch it off and send you your customer list. No contract either way." />
-            <Faq q="Will my customers get spammed?" a="No. Their phone hears from you when a stamp is added and when a reward is ready, plus a nearby reminder if you switch it on. Offers by email only go to people who ticked the box." />
+            <Faq q="Will my customers get spammed?" a="No. Their phone hears from you when a stamp is added and when a reward is ready, plus a nearby reminder if you switch it on. Offers only go to customers who turned them on, at most two a month, and they can switch them off on their card." />
             <Faq q="Where is customer data stored?" a="In a Canadian data centre. Every customer belongs to your café, and you can export the list any time." />
             <Faq q="What if someone loses their phone?" a="Their card is tied to their email, so we can send it again. You can also fix anyone's stamps from your dashboard." />
           </div>

@@ -87,11 +87,11 @@ export async function pushToCard(cardId: string): Promise<void> {
  * Tell every device registered against any of this shop's cards that its pass changed.
  * One APNs session serves the whole shop, so a settings save costs one connection, not one per card.
  */
-export async function pushToShopCards(shopId: string): Promise<void> {
+export async function pushToShopCards(shopId: string, opts: { /** Only cards that get offers. */ offersOnly?: boolean } = {}): Promise<void> {
   const regs = await db
     .select({ deviceLibraryId: walletRegistrations.deviceLibraryId, cardId: walletRegistrations.cardId, pushToken: walletRegistrations.pushToken })
     .from(walletRegistrations)
     .innerJoin(cards, eq(cards.id, walletRegistrations.cardId))
-    .where(eq(cards.shopId, shopId));
+    .where(and(eq(cards.shopId, shopId), opts.offersOnly ? eq(cards.offersOptIn, true) : undefined));
   await pushAll(regs, `shop ${shopId}`);
 }

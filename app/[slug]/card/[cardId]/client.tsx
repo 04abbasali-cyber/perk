@@ -3,7 +3,7 @@
 import { createContext, useActionState, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { backupCardEmail, cardStatus, confirmPhoneCode, demoReset, demoStamp, finishCardDetails, openCardHere, openWithCode, sendOpenCode, sendOpenLink, sendPhoneCode, type BackupState, type DemoState, type FinishState, type OpenLinkState, type PhoneState } from "../../actions";
+import { backupCardEmail, cardStatus, confirmPhoneCode, demoReset, demoStamp, finishCardDetails, openCardHere, openWithCode, sendOpenCode, sendOpenLink, sendPhoneCode, setCardOffers, type BackupState, type DemoState, type FinishState, type OffersState, type OpenLinkState, type PhoneState } from "../../actions";
 import { BirthdayFields } from "@/components/birthday-fields";
 import { Field } from "@/components/ui/label";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -288,5 +288,23 @@ export function DemoStamper({ slug, cardId, stamps, total, reward, inWallet }: {
         </>
       )}
     </section>
+  );
+}
+
+/** On or off, saved the moment it's tapped. `label` is the exact wording the consent log keeps. */
+export function OffersSwitch({ slug, cardId, on, label }: { slug: string; cardId: string; on: boolean; label: string }) {
+  const [state, action, pending] = useActionState<OffersState, FormData>(() => setCardOffers(slug, cardId, !on), {});
+  // Show the new position while it saves.
+  const shown = pending ? !on : on;
+  return (
+    <form action={action}>
+      <button type="submit" role="switch" aria-checked={shown} disabled={pending} className="flex w-full items-start gap-4 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30">
+        <span className="flex-1 text-[15px] leading-[1.5] text-ink-soft">{label}</span>
+        <span aria-hidden className={`mt-0.5 flex h-8 w-[52px] flex-none items-center rounded-full p-[3px] transition-colors ${shown ? "bg-ok" : "bg-black/20"}`}>
+          <span className={`h-[26px] w-[26px] rounded-full bg-white shadow transition-transform ${shown ? "translate-x-5" : ""}`} />
+        </span>
+      </button>
+      {state.error && <p className="mt-2 text-sm text-danger" role="alert">{state.error}</p>}
+    </form>
   );
 }

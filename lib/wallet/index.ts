@@ -52,6 +52,27 @@ export async function notifyShopWallets(shop: Shop): Promise<void> {
   });
 }
 
+/**
+ * An offer went out or ended: refresh every card that gets offers. A new offer alerts the phone; an ended
+ * one is taken off silently. Logs failures; never throws.
+ */
+export async function notifyOfferWallets(shop: Shop): Promise<void> {
+  const results = await Promise.allSettled([pushToShopCards(shop.id, { offersOnly: true }), updateGoogleObjects(shop, { offersOnly: true })]);
+  results.forEach((r, i) => {
+    if (r.status === "rejected") console.error("[wallet] offer update failed", { provider: i ? "google" : "apple", shopId: shop.id }, r.reason);
+  });
+}
+
+/** Schedule the offer fan-out after the response is sent (Vercel) or fire-and-forget locally. */
+export function scheduleOfferWalletUpdate(shop: Shop): void {
+  const p = notifyOfferWallets(shop).catch((e) => console.error("[wallet] scheduleOfferWalletUpdate", e));
+  try {
+    waitUntil(p);
+  } catch {
+    /* outside a request context (tests/scripts): let it run detached */
+  }
+}
+
 /** Schedule the shop-wide fan-out after the response is sent (Vercel) or fire-and-forget locally. */
 export function scheduleShopWalletUpdate(shop: Shop): void {
   const p = notifyShopWallets(shop).catch((e) => console.error("[wallet] scheduleShopWalletUpdate", e));

@@ -19,6 +19,7 @@ Built on [Perk](https://github.com/prasanthsasikumar/perk) by Prasanth Sasikumar
 - **Shops** sign in with a magic link (Auth.js + Resend), run a 2-minute onboarding, and print an A4 poster with their QR.
 - **Customers** scan the poster → one tap adds the card to Apple Wallet, Google Wallet, or a web card. Cards are anonymous; an optional email backs them up.
 - **Staff** open a PIN-gated scanner on any phone: scan the pass (or type its short code), tap **+1 stamp** or **Redeem**. Every stamp is pushed to the customer's wallet pass within seconds.
+- **Offers**: an owner can put one offer at a time on the cards of customers who turned offers on (double stamps, a free extra or a message), at most two in any 30 days. It alerts their phone and comes off the card after its last day.
 - Only staff can add stamps. Customers can't stamp their own card.
 - Every stamp, reward, redemption and adjustment is an append-only event with a source and timestamp — a ledger, not a counter.
 - Rewards can be tiered: bonus rewards part-way along the card (e.g. a free coffee at 5 stamps) plus the final reward that resets the card (e.g. a gelato at 10). Banked rewards are redeemed by name.

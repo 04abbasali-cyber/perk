@@ -171,9 +171,10 @@ export function StackView(state: State & { className?: string }) {
 }
 
 /** What lands on the lock screen after a stamp, with the café's own icon beside it. */
-export function LockScreenView(state: State & { className?: string }) {
+export function LockScreenView(state: State & { className?: string; /** An offer, in place of the stamp status. */ message?: string }) {
   const { shop, className = "" } = state;
-  const x = facts(state);
+  const base = facts(state);
+  const x = { ...base, status: state.message ?? base.status };
   return (
     <div
       className={`flex min-h-[340px] flex-col items-center rounded-[28px] px-3.5 pb-6 pt-9 text-white ${className}`}

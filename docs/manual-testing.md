@@ -19,12 +19,15 @@ Things that need a real device or a real third-party account. Run before each re
 - [ ] Device registration row appears in `wallet_registrations`.
 - [ ] Staff stamps the card → within ~10 s the pass shows `1 / N` (APNs → device fetch). Check `/api/wallet/apple/v1/log` output if not.
 - [ ] Earn a reward → "READY TO REDEEM 1" appears; redeem → disappears.
+- [ ] Turn on Offers at the bottom of the web card, then send one from Dashboard → Offers → a lock-screen alert shows the offer, and it is listed in the pass details.
+- [ ] End the offer → the pass details say "No offer right now." and the phone stays quiet.
 - [ ] Delete pass from Wallet → registration row removed (DELETE hits web service).
 
 ## Google Wallet (Android)
 - [ ] Issuer is in demo mode: the test Google account is whitelisted in the Wallet Console.
 - [ ] `/<slug>` on Chrome shows "Add to Google Wallet" first; save succeeds; class appears in the console.
 - [ ] Stamp → object `loyaltyPoints` updates on the phone.
+- [ ] Turn on Offers on the web card, send one from the dashboard → a notification arrives, and the offer shows on the pass. End it → the offer and its message are gone.
 - [ ] After Google approves publishing: repeat with a non-whitelisted account.
 
 ## Web card

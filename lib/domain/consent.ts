@@ -11,6 +11,8 @@ export function consentWording(kind: ConsentKind, shopName: string): string {
       return `I agree to the ${shopName} stamp card terms and privacy policy.`;
     case "marketing":
       return `Send me offers and news from ${shopName} by email. I can unsubscribe at any time.`;
+    case "wallet_offers":
+      return `Send me offers from ${shopName} on this card, at most two a month. I can turn them off here at any time.`;
   }
 }
 

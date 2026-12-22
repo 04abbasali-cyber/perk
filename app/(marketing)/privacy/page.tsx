@@ -25,7 +25,7 @@ export default function PrivacyPage() {
           <li><strong>Your first name and email address.</strong> Your name lets staff greet you and shows on your card; your email lets you get your card back if you lose your phone.</li>
           <li><strong>Your mobile number, if you add it.</strong> We text you a one-time code to confirm it&rsquo;s yours. It unlocks rewards, gets your card back on a new phone, and lets staff find your card at the counter. We never send marketing texts, and the café can&rsquo;t text you through {PRODUCT_NAME}.</li>
           <li><strong>Your birthday (month and day only), if you choose to give it.</strong> We never ask for the year.</li>
-          <li><strong>Your consent choices:</strong> that you accepted the card terms and whether you ticked &ldquo;send me offers by email&rdquo;, with the exact wording shown and the date and time.</li>
+          <li><strong>Your consent choices:</strong> that you accepted the card terms and whether you ticked &ldquo;send me offers by email&rdquo; or turned on offers on your card, with the exact wording shown and the date and time.</li>
           <li><strong>Your card activity:</strong> a card code (for example <code>ABCD-2345</code>), each stamp, reward and redemption, when it happened, and whether it was added by staff, the owner or the system.</li>
           <li><strong>Technical information:</strong> your IP address when you sign up or scan, used briefly to block abuse, and, if you add the card to Apple Wallet, a device identifier Apple provides so we can update the pass.</li>
         </ul>
@@ -49,11 +49,12 @@ export default function PrivacyPage() {
           <li>To prevent abuse, such as repeated sign-ups or duplicate stamps.</li>
           <li>To keep the service secure, reliable and working.</li>
         </ul>
-        <p><strong>Wallet notifications</strong> are only ever used to tell you a stamp was added or a reward is ready. We never send advertising through your wallet card.</p>
+        <p><strong>Wallet notifications</strong> tell you a stamp was added or a reward is ready. If you turn on offers on your card, they also tell you about an offer from the café that issued it. We never send other companies&rsquo; advertising through your wallet card.</p>
       </Section>
 
-      <Section title="5. Offers by email (consent)">
-        <p>The &ldquo;send me offers by email&rdquo; box is separate from the card terms and is never ticked for you. If you tick it, the café that issued your card may email you offers and news, in line with Canada&rsquo;s Anti-Spam Legislation (CASL). Every such email must include a way to unsubscribe, and you can also withdraw consent at any time by contacting the café or us. Your card keeps working either way.</p>
+      <Section title="5. Offers (consent)">
+        <p><strong>On your card.</strong> The offers switch on your card is off until you turn it on. While it&rsquo;s on, the café that issued your card can put its offers on the card and notify you, at most twice in any 30 days. Turn it off on the same page at any time and the offers stop. We keep a record of when you turned it on or off, and whether you used an offer.</p>
+        <p><strong>By email.</strong> The &ldquo;send me offers by email&rdquo; box is separate from the card terms and is never ticked for you. If you tick it, the café that issued your card may email you offers and news, in line with Canada&rsquo;s Anti-Spam Legislation (CASL). Every such email must include a way to unsubscribe, and you can also withdraw consent at any time by contacting the café or us. Your card keeps working either way.</p>
       </Section>
 
       <Section title="6. Who can see your information">
@@ -74,7 +75,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="7. How long we keep it">
-        <p>We keep cardholder information while the café&rsquo;s program is active and your card exists. If you ask us to delete your card, or a café stops using {PRODUCT_NAME}, we delete the information within 30 days, except where we must keep a minimal record, such as proof of an offers-email consent or a record needed to resolve a dispute or meet a legal obligation.</p>
+        <p>We keep cardholder information while the café&rsquo;s program is active and your card exists. If you ask us to delete your card, or a café stops using {PRODUCT_NAME}, we delete the information within 30 days, except where we must keep a minimal record, such as proof of an offers consent or a record needed to resolve a dispute or meet a legal obligation.</p>
       </Section>
 
       <Section title="8. How we protect it">
@@ -86,7 +87,7 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Access</strong> the personal information we hold about you;</li>
           <li><strong>Correct</strong> anything that&rsquo;s wrong;</li>
-          <li><strong>Withdraw consent</strong> to offers emails;</li>
+          <li><strong>Withdraw consent</strong> to offers, on your card or by email;</li>
           <li><strong>Delete</strong> your card and the information tied to it.</li>
         </ul>
         <p>Email <a className="underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we will respond within 30 days. If you&rsquo;re not satisfied with our answer, you can complain to the <a className="underline" href="https://www.priv.gc.ca" target="_blank" rel="noreferrer">Office of the Privacy Commissioner of Canada</a>.</p>

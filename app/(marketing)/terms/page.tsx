@@ -43,7 +43,7 @@ export default function TermsPage() {
       </Section>
 
       <Section title="7. Rewards are set by the café">
-        <p>The café decides how many stamps earn a reward, what the reward is, and when stamps are given (for example, one per visit). The café may change or end its program; if it does, it should honour rewards you&rsquo;ve already earned within a reasonable time. Questions about whether a stamp or reward is due are between you and the café, though we&rsquo;re happy to help with a correction.</p>
+        <p>The café decides how many stamps earn a reward, what the reward is, and when stamps are given (for example, one per visit). The café may change or end its program; if it does, it should honour rewards you&rsquo;ve already earned within a reasonable time. Offers a café puts on your card are the café&rsquo;s own, run until the day shown, and a free extra can be used once per card. Questions about whether a stamp, reward or offer is due are between you and the café, though we&rsquo;re happy to help with a correction.</p>
       </Section>
 
       <Section title="8. Fair use">
@@ -69,7 +69,7 @@ export default function TermsPage() {
           <li><strong>Your customer list belongs to you.</strong> We use it only to run your stamp card and never share it with, or combine it with, another café&rsquo;s.</li>
           <li>You can download it at any time. If you stop using {PRODUCT_NAME}, we&rsquo;ll give you a final copy on request and delete it within 30 days.</li>
           <li>You&rsquo;re responsible for how you use it outside {PRODUCT_NAME}. In particular, only email offers to customers who ticked the offers box, include an unsubscribe option and honour unsubscribes, as Canada&rsquo;s Anti-Spam Legislation (CASL) requires.</li>
-          <li>Wallet notifications are limited to &ldquo;stamp added&rdquo; and &ldquo;reward ready&rdquo;. They can&rsquo;t be used for promotions.</li>
+          <li>Offers on stamp cards go only to customers who turned them on, and you can send at most two in any 30 days. They must be about your own café: no advertising for anyone else, and nothing misleading. You&rsquo;re responsible for honouring an offer until the last day it shows, even if you end it early for customers who haven&rsquo;t seen the change. We may remove an offer that breaks these rules.</li>
         </ul>
       </Section>
 

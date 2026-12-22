@@ -8,10 +8,11 @@ import { RecentlyStamped, isDomainError } from "@/lib/domain/errors";
 import { STAFF_PIN_SHOP_LIMIT, checkRateLimit, isRateLimited, staffPinFailKey } from "@/lib/security/rate-limit";
 import { scheduleWalletUpdate } from "@/lib/wallet";
 import { clientIp, grantStaffAccess, hasStaffAccess, revokeStaffAccess } from "@/lib/staff/auth";
-import { toCardView, type CardView } from "@/lib/staff/card-view";
+import { toCardView, type CardView, type CardViewExtra } from "@/lib/staff/card-view";
 import { cardQrIsCurrent, parseCardQr } from "@/lib/security/card-tokens";
 import { resolveCard } from "@/lib/db/queries/cards";
-import type { Shop } from "@/lib/db/schema";
+import type { Card, Shop } from "@/lib/db/schema";
+import { giveExtra, liveOffer } from "@/lib/domain/offers";
 import { track } from "@/lib/analytics";
 
 export type ActionResult = CardView | { error: string; recentAt?: string };
@@ -23,6 +24,10 @@ async function requireStaffShop(slug: string): Promise<Shop> {
   if (!shop) throw new Error("Shop not found");
   if (!(await hasStaffAccess(shop))) throw new Error("Staff access required");
   return shop;
+}
+
+async function cardView(shop: Shop, card: Card, extra: CardViewExtra = {}): Promise<CardView> {
+  return toCardView(shop, card, extra, await liveOffer(db, card));
 }
 
 export async function enterStaffPin(slug: string, _prev: PinState, formData: FormData): Promise<PinState> {
@@ -61,13 +66,13 @@ export async function staffLookup(slug: string, scannedOrTyped: string): Promise
     if (!card) return { error: "No card found for that QR." };
     // The QR changes with every stamp, so an old screenshot of someone's card stops working.
     if (!cardQrIsCurrent(card, qr.sig)) return { error: "This QR is out of date, probably a screenshot. Ask them to open the card in their wallet, or type the code under the QR." };
-    return toCardView(shop, (await resolveCard(db, shop.id, card.id)) ?? card);
+    return cardView(shop, (await resolveCard(db, shop.id, card.id)) ?? card);
   }
   // Cards from before the rotating QR carried the bare card id: no longer accepted from the camera.
   if (UUID_RE.test(scannedOrTyped.trim())) return { error: "This is an old card QR. Type the code under the QR instead; their card updates after this stamp." };
   const card = await lookupCard(db, shop.id, scannedOrTyped);
   if (!card) return { error: "No card found for that code." };
-  return toCardView(shop, (await resolveCard(db, shop.id, card.id)) ?? card);
+  return cardView(shop, (await resolveCard(db, shop.id, card.id)) ?? card);
 }
 
 /** A customer picked from the name search. */
@@ -75,7 +80,7 @@ export async function staffOpenCard(slug: string, cardId: string): Promise<Actio
   const shop = await requireStaffShop(slug);
   const card = await resolveCard(db, shop.id, cardId);
   if (!card) return { error: "No card found." };
-  return toCardView(shop, card);
+  return cardView(shop, card);
 }
 
 /** Name or number search for customers who forgot their phone. Returns first name, code and the number's last four only. */
@@ -92,9 +97,9 @@ export async function staffStamp(slug: string, cardId: string, confirmed = false
     const r = await stampCard(db, shop.id, cardId, { source: "barista_scan", actor: "staff" }, new Date(), { confirmRecent: confirmed });
     if (!r.duplicate) {
       scheduleWalletUpdate(shop, r.card);
-      track("card_stamped", { reward_earned: r.rewardEarned, reward: r.rewardsEarned?.[0] ?? null }, { shopSlug: slug });
+      track("card_stamped", { reward_earned: r.rewardEarned, reward: r.rewardsEarned?.[0] ?? null, doubled: !!r.doubled }, { shopSlug: slug });
     }
-    return toCardView(shop, r.card, { duplicate: r.duplicate, rewardEarned: r.rewardEarned, rewardsEarned: r.rewardsEarned });
+    return cardView(shop, r.card, { duplicate: r.duplicate, rewardEarned: r.rewardEarned, rewardsEarned: r.rewardsEarned, doubled: r.doubled });
   } catch (e) {
     if (e instanceof RecentlyStamped) return { error: e.message, recentAt: e.lastAt.toISOString() };
     if (isDomainError(e)) return { error: e.message };
@@ -108,7 +113,21 @@ export async function staffUndo(slug: string, cardId: string): Promise<ActionRes
     const r = await undoLastStamp(db, shop.id, cardId, { source: "barista_scan", actor: "staff" });
     scheduleWalletUpdate(shop, r.card);
     track("stamp_undone", {}, { shopSlug: slug });
-    return toCardView(shop, r.card);
+    return cardView(shop, r.card);
+  } catch (e) {
+    if (isDomainError(e)) return { error: e.message };
+    throw e;
+  }
+}
+
+/** The free extra from the running offer, once per customer. */
+export async function staffGiveExtra(slug: string, cardId: string): Promise<ActionResult> {
+  const shop = await requireStaffShop(slug);
+  try {
+    const r = await giveExtra(db, shop.id, cardId);
+    scheduleWalletUpdate(shop, r.card);
+    track("offer_used", { kind: r.offer.kind }, { shopSlug: slug });
+    return cardView(shop, r.card, { extraGiven: r.offer.text });
   } catch (e) {
     if (isDomainError(e)) return { error: e.message };
     throw e;
@@ -122,7 +141,7 @@ export async function staffRedeem(slug: string, cardId: string, reward?: string)
     const r = await redeemReward(db, shop.id, cardId, { source: "barista_scan", actor: "staff" }, new Date(), reward);
     scheduleWalletUpdate(shop, r.card);
     track("reward_redeemed", { reward: r.redeemed ?? null }, { shopSlug: slug });
-    return toCardView(shop, r.card, { redeemed: r.redeemed });
+    return cardView(shop, r.card, { redeemed: r.redeemed });
   } catch (e) {
     if (isDomainError(e)) return { error: e.message };
     throw e;

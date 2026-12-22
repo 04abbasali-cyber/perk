@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { SiteFooter } from "@/components/site-footer";
 
-export const LEGAL_UPDATED = "13 December 2026";
+export const LEGAL_UPDATED = "22 December 2026";
 export { COMPANY, CONTACT_EMAIL, PRODUCT_NAME, PROVINCE } from "@/lib/site";
 
 /** Shared shell for the privacy policy and terms pages. */

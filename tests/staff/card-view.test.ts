@@ -20,6 +20,7 @@ describe("toCardView", () => {
       hasPhone: false,
       verified: false,
       lastStampedAt: "2026-01-01T00:00:00.000Z",
+      offer: null,
       duplicate: true,
     });
     expect(toCardView(shop, { ...card, lastStampedAt: null }).lastStampedAt).toBeNull();

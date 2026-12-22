@@ -1,7 +1,7 @@
 import { cardPassLink, cardQrValue } from "@/lib/security/card-tokens";
 import { askLabel, canRedeem, redeemAsk, welcomeWaiting } from "@/lib/domain/identity";
 import { PKPass } from "passkit-generator";
-import type { Card, Shop } from "@/lib/db/schema";
+import type { Card, Offer, Shop } from "@/lib/db/schema";
 import { getEnv, pemFromEnv } from "@/lib/env";
 import type { PassArtifact, WalletProvider } from "./types";
 import { appleIconSet, appleLogoSet, logoIsWordmark } from "./assets";
@@ -10,6 +10,9 @@ import { mutedOn, readableOn } from "@/lib/color";
 import { pushToCard } from "./apns";
 import { describeTiers, nextReward, rewardTiers, stampsLabel, statusLine, summarizeRewards } from "@/lib/domain/tiers";
 import { nearbyLocation, nearbyText } from "./nearby";
+import { db } from "@/lib/db/client";
+import { liveOffer } from "@/lib/domain/offers";
+import { offerLine } from "@/lib/domain/offer-text";
 
 export function hexToRgb(hex: string): string {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
@@ -21,10 +24,12 @@ export type PassJsonOptions = {
   appUrl: string; passTypeId: string; teamId: string;
   /** The logo image already spells the café's name out, so don't print it again beside it. */
   wordmark?: boolean;
+  /** The offer this card can use now (see liveOffer). */
+  offer?: Pick<Offer, "text" | "endsOn"> | null;
 };
 
 /** Pure pass.json builder — the part worth unit-testing. */
-export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, teamId, wordmark = false }: PassJsonOptions) {
+export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, teamId, wordmark = false, offer = null }: PassJsonOptions) {
   const near = nearbyLocation(shop);
   const waiting = welcomeWaiting(card);
   // Text in a colour that reads on the card: light cards get dark text.
@@ -71,6 +76,14 @@ export function buildPassJson(shop: Shop, card: Card, { appUrl, passTypeId, team
             : []),
         // Changes on every stamp, reward and redemption; changeMessage makes iOS show it on the lock screen.
         { key: "latest", label: "Latest", value: card.mergedIntoId ? `Merged into your other ${shop.name} card. You can delete this one.` : latestLine(shop, card), changeMessage: "%@" },
+        // Only on cards whose owner turned offers on. It's there with no offer too: iOS alerts when a field changes,
+        // not when one appears. Going back to "none" carries no changeMessage, so an offer ends silently.
+        ...(card.offersOptIn && !card.mergedIntoId
+          ? [
+              offer ? { key: "offer", label: "Offer", value: offerLine(offer), changeMessage: "%@" } : { key: "offer", label: "Offer", value: "No offer right now." },
+              { key: "offersOff", label: "Turn offers off", value: `${cardPassLink(appUrl, shop.slug, card)}#offers` },
+            ]
+          : []),
         ...(card.firstName ? [{ key: "name", label: "Member", value: card.firstName }] : []),
         { key: "shop", label: "Shop", value: shop.name },
         { key: "code", label: "Card code", value: card.shortCode },
@@ -114,7 +127,7 @@ async function passFiles(shop: Shop, card: Card): Promise<Record<string, Buffer>
 
 export async function buildApplePass(shop: Shop, card: Card): Promise<Buffer> {
   const env = getEnv();
-  const json = buildPassJson(shop, card, { appUrl: env.NEXT_PUBLIC_APP_URL, passTypeId: env.APPLE_PASS_TYPE_ID, teamId: env.APPLE_TEAM_ID ?? "TEAMID", wordmark: await logoIsWordmark(shop.logoUrl) });
+  const json = buildPassJson(shop, card, { appUrl: env.NEXT_PUBLIC_APP_URL, passTypeId: env.APPLE_PASS_TYPE_ID, teamId: env.APPLE_TEAM_ID ?? "TEAMID", wordmark: await logoIsWordmark(shop.logoUrl), offer: await liveOffer(db, card) });
   if (env.WALLET_DRY_RUN_BOOL || !isAppleConfigured()) {
     // Dry run: return the unsigned pass.json so callers/tests can inspect it.
     return Buffer.from(JSON.stringify(json, null, 2));

@@ -1,6 +1,7 @@
-import type { Card, RewardTier, Shop } from "@/lib/db/schema";
+import type { Card, Offer, OfferKind, RewardTier, Shop } from "@/lib/db/schema";
 import { bonusStampPositions, rewardTiers } from "@/lib/domain/tiers";
 import { canRedeem } from "@/lib/domain/identity";
+import { offerLine } from "@/lib/domain/offer-text";
 
 export type CardView = {
   id: string;
@@ -27,11 +28,17 @@ export type CardView = {
   rewardEarned?: boolean;
   rewardsEarned?: string[];
   redeemed?: string;
+  /** This stamp counted twice. */
+  doubled?: boolean;
+  /** The free extra just handed over. */
+  extraGiven?: string;
+  /** The offer this customer can use now. */
+  offer: { kind: OfferKind; text: string; line: string } | null;
 };
 
-export type CardViewExtra = Pick<CardView, "duplicate" | "rewardEarned" | "rewardsEarned" | "redeemed">;
+export type CardViewExtra = Partial<Pick<CardView, "duplicate" | "rewardEarned" | "rewardsEarned" | "redeemed" | "doubled" | "extraGiven">>;
 
-export function toCardView(shop: Pick<Shop, "stampsRequired" | "rewardText" | "rewardTiers">, card: Card, extra: CardViewExtra = {}): CardView {
+export function toCardView(shop: Pick<Shop, "stampsRequired" | "rewardText" | "rewardTiers">, card: Card, extra: CardViewExtra = {}, offer: Offer | null = null): CardView {
   return {
     id: card.id,
     shortCode: card.shortCode,
@@ -46,6 +53,7 @@ export function toCardView(shop: Pick<Shop, "stampsRequired" | "rewardText" | "r
     hasPhone: !!card.phone,
     verified: canRedeem(card),
     lastStampedAt: card.lastStampedAt ? card.lastStampedAt.toISOString() : null,
+    offer: offer && { kind: offer.kind, text: offer.text, line: offerLine(offer) },
     ...extra,
   };
 }

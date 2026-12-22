@@ -394,8 +394,8 @@
 
 /* ── Notifications ── */
 .pl-notify-head { max-width: 760px; }
-.pl-notify-facts { list-style: none; margin: 36px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 32px; }
-.pl-notify-facts li { display: grid; gap: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pl-notify-facts { list-style: none; margin: 36px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 32px; }
+.pl-notify-facts li { display: grid; align-content: start; gap: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
 .pl-notify-facts b { font-family: var(--display); font-weight: 500; font-size: 22px; color: var(--green); }
 .pl-notify-facts span { color: var(--ink-soft); }
 @media (max-width: 480px) {

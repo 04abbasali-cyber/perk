@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { leaveStaffMode, staffLookup, staffOpenCard, staffRedeem, staffSearch, staffStamp, staffUndo, type ActionResult, type NameMatch } from "./actions";
+import { leaveStaffMode, staffGiveExtra, staffLookup, staffOpenCard, staffRedeem, staffSearch, staffStamp, staffUndo, type ActionResult, type NameMatch } from "./actions";
 import type { CardView } from "@/lib/staff/card-view";
 import type { StampStyle } from "@/lib/db/schema";
 import { countRewards } from "@/lib/domain/tiers";
@@ -23,7 +23,7 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
   /** Card id whose last stamp can still be undone (cleared after UNDO_MS or any other action). */
   const [undoable, setUndoable] = useState<string | null>(null);
 
-  const handle = useCallback((r: ActionResult, verb: "lookup" | "stamp" | "redeem" | "undo") => {
+  const handle = useCallback((r: ActionResult, verb: "lookup" | "stamp" | "redeem" | "undo" | "extra") => {
     if ("error" in r) {
       if (r.recentAt) { setRecentAt(r.recentAt); setError(null); return; }
       setError(r.error);
@@ -37,9 +37,10 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
     if (verb === "stamp") {
       if (r.duplicate) setToast({ tone: "warn", text: "Already stamped a moment ago" });
       else if (r.rewardEarned) setToast({ tone: "ok", text: `Reward earned: ${r.rewardsEarned?.[0] ?? "reward"} 🎉` });
-      else setToast({ tone: "ok", text: "Stamped!" });
+      else setToast({ tone: "ok", text: r.doubled ? "Double stamps: 2 added" : "Stamped!" });
     }
     if (verb === "redeem") setToast({ tone: "ok", text: r.redeemed ? `Redeemed: ${r.redeemed}` : "Reward redeemed" });
+    if (verb === "extra") setToast({ tone: "ok", text: `Given: ${r.extraGiven ?? "free extra"}` });
     if (verb === "undo") setToast({ tone: "info", text: "Stamp taken back" });
   }, []);
 
@@ -76,6 +77,10 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
     if (confirm(`Redeem "${reward}" for this customer?`)) start(async () => handle(await staffRedeem(slug, card!.id, reward), "redeem"));
   };
 
+  const giveExtra = () => {
+    if (confirm(`Give "${card!.offer!.text}"? Each customer gets it once.`)) start(async () => handle(await staffGiveExtra(slug, card!.id), "extra"));
+  };
+
   return (
     <div className="space-y-5">
       {toast && (
@@ -102,6 +107,13 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
               Ready to redeem: {countRewards(card.pendingRewards).map((r) => (r.count > 1 ? `${r.reward} ×${r.count}` : r.reward)).join(" · ")}
             </p>
           )}
+          {card.offer && (
+            <div className="mt-4 rounded-xl border border-honey/50 bg-honey/10 px-3 py-2.5 text-sm">
+              <p className="font-medium text-ink">Offer: {card.offer.line}</p>
+              {card.offer.kind === "double" && <p className="mt-0.5 text-ink-soft">One tap adds both stamps.</p>}
+              {card.offer.kind === "extra" && !card.verified && <p className="mt-0.5 text-ink-soft">They need to add their number on their card first, then scan again.</p>}
+            </div>
+          )}
           {card.rewardsAvailable > 0 && !card.verified && (
             <div role="alert" className="mt-3 rounded-xl border border-brick/30 bg-brick/5 p-3 text-sm">
               <p className="font-medium text-ink">Needs their number to redeem</p>
@@ -120,9 +132,12 @@ export function Scanner({ slug, brandColor, stampStyle }: { slug: string; brandC
             </div>
           )}
           <div className="mt-5 grid gap-3">
-            <Button size="lg" loading={pending} disabled={!!recentAt} onClick={() => stamp(false)}>+1 stamp</Button>
+            <Button size="lg" loading={pending} disabled={!!recentAt} onClick={() => stamp(false)}>{card.offer?.kind === "double" ? "+2 stamps" : "+1 stamp"}</Button>
             {undoable === card.id && (
               <Button variant="ghost" disabled={pending} onClick={undo}>Undo that stamp</Button>
+            )}
+            {card.offer?.kind === "extra" && (
+              <Button size="lg" variant="secondary" disabled={pending || !card.verified} onClick={giveExtra}>Give the free extra</Button>
             )}
             {card.rewardsAvailable === 0 ? (
               <Button size="lg" variant="secondary" disabled>Redeem</Button>

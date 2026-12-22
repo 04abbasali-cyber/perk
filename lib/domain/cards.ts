@@ -1,8 +1,9 @@
 import { and, desc, eq, ilike, isNull, lt, sql } from "drizzle-orm";
 import type { Db, DbOrTx, Tx } from "@/lib/db/client";
-import { cards, consents, events, shops, walletRegistrations, type Card, type Event, type EventSource, type NewCard, type NewEvent, type Shop } from "@/lib/db/schema";
+import { cards, consents, events, offerUses, shops, walletRegistrations, type Card, type Event, type EventSource, type NewCard, type NewEvent, type Shop } from "@/lib/db/schema";
 import { CardNotFound, EmailRequired, NoRewardAvailable, NothingToUndo, RecentlyStamped, ShopNotFound } from "./errors";
 import { applyStamp } from "./tiers";
+import { DOUBLE_NOTE, liveOffer, recordOfferUse } from "./offers";
 import { canRedeem, isGuestCard, phoneShare } from "./identity";
 import { generateShortCode, looksLikeShortCode, normalizeShortCode } from "@/lib/security/short-code";
 import { randomToken } from "@/lib/security/random";
@@ -19,6 +20,8 @@ export type MutationResult = {
   rewardsEarned?: string[];
   /** Label handed over by a redeem. */
   redeemed?: string;
+  /** A double-stamps offer added a second stamp. */
+  doubled?: boolean;
 };
 
 /** Two barista scans of the same card within this window are treated as one. */
@@ -253,6 +256,7 @@ async function foldGuest(tx: Tx, shop: Shop, keeper: Card, dupId: string, now: D
       pendingRewards: state.pendingRewards,
       pendingWelcomeStamps: keeper.emailConfirmedAt ? 0 : Math.max(keeper.pendingWelcomeStamps, dup.pendingWelcomeStamps),
       pendingPhoneStamps: keeper.phone ? 0 : Math.max(keeper.pendingPhoneStamps, dup.pendingPhoneStamps),
+      offersOptIn: keeper.offersOptIn || dup.offersOptIn,
       lastStampedAt: [keeper.lastStampedAt, dup.lastStampedAt].filter(Boolean).sort((a, b) => b!.getTime() - a!.getTime())[0] ?? null,
       updatedAt: now,
     })
@@ -263,6 +267,11 @@ async function foldGuest(tx: Tx, shop: Shop, keeper: Card, dupId: string, now: D
     .set({ mergedIntoId: keeper.id, stamps: 0, pendingRewards: [], pendingWelcomeStamps: 0, pendingPhoneStamps: 0, updatedAt: now })
     .where(eq(cards.id, dup.id))
     .returning();
+  // The merged card is deleted later, consent log and all, so the yes to offers is written on the card that keeps it.
+  if (dup.offersOptIn && !keeper.offersOptIn) {
+    const [said] = await tx.select().from(consents).where(and(eq(consents.cardId, dup.id), eq(consents.kind, "wallet_offers"), eq(consents.granted, true))).orderBy(desc(consents.id)).limit(1);
+    if (said) await tx.insert(consents).values({ shopId, cardId: keeper.id, kind: "wallet_offers", granted: true, wording: said.wording, createdAt: said.createdAt });
+  }
   const evs: NewEvent[] = [];
   if (dup.stamps > 0) {
     evs.push({ shopId, cardId: keeper.id, type: "adjust", delta: dup.stamps, source: "system", note: "Merged duplicate card", createdAt: now });
@@ -429,41 +438,57 @@ export async function stampCard(db: Db, shopId: string, cardId: string, who: Act
     if (who.source === "barista_scan" && opts.confirmRecent === false && last !== undefined && now.getTime() - last < RECENT_STAMP_CONFIRM_MS) {
       throw new RecentlyStamped(card.lastStampedAt!);
     }
-    const step = applyStamp({ stamps: card.stamps, pendingRewards: card.pendingRewards }, shop);
+    let step = applyStamp({ stamps: card.stamps, pendingRewards: card.pendingRewards }, shop);
+    const earned: string[] = [];
     const pending: NewEvent[] = [{ shopId, cardId, type: "stamp", delta: 1, source: who.source, actor: who.actor ?? null, createdAt: now }];
-    if (step.earned) pending.push(rewardEvent(shopId, cardId, who, step.earned, now));
+    if (step.earned) { earned.push(step.earned); pending.push(rewardEvent(shopId, cardId, who, step.earned, now)); }
+    // Double stamps: the second one is an "adjust", so the visit still counts once.
+    const offer = who.source === "barista_scan" ? await liveOffer(tx, card, now) : null;
+    const doubled = offer?.kind === "double";
+    if (doubled) {
+      step = applyStamp(step, shop);
+      pending.push({ shopId, cardId, type: "adjust", delta: 1, source: who.source, actor: who.actor ?? null, note: DOUBLE_NOTE, createdAt: now });
+      if (step.earned) { earned.push(step.earned); pending.push(rewardEvent(shopId, cardId, who, step.earned, now)); }
+      await recordOfferUse(tx, offer.id, cardId, now);
+    }
     const [updated] = await tx
       .update(cards)
       .set({ stamps: step.stamps, pendingRewards: step.pendingRewards, lastStampedAt: now, updatedAt: now })
       .where(eq(cards.id, cardId))
       .returning();
     const evs = await appendEvents(tx, pending);
-    return { card: updated, events: evs, rewardEarned: step.earned !== null, rewardsEarned: step.earned ? [step.earned] : [] };
+    return { card: updated, events: evs, rewardEarned: earned.length > 0, rewardsEarned: earned, doubled };
   });
 }
 
 /**
  * Take back the card's most recent staff stamp, if it's the last thing that happened to the card and
- * is under UNDO_WINDOW_MS old. A reward that stamp banked is un-banked too. Writes an "adjust" entry
- * (the ledger is append-only) and rewinds last_stamped_at to the stamp before.
+ * is under UNDO_WINDOW_MS old. A reward that stamp banked is un-banked too, and so is the second stamp
+ * of a double-stamps offer. Writes an "adjust" entry (the ledger is append-only) and rewinds
+ * last_stamped_at to the stamp before.
  */
 export async function undoLastStamp(db: Db, shopId: string, cardId: string, who: Actor, now: Date = new Date()): Promise<MutationResult> {
   return db.transaction(async (tx) => {
     const { card, shop } = await lockCard(tx, shopId, cardId);
-    const recent = await tx.select().from(events).where(eq(events.cardId, cardId)).orderBy(desc(events.id)).limit(2);
-    const [latest, before] = recent;
-    const reward = latest?.type === "reward_earned" && before?.type === "stamp" && before.createdAt.getTime() === latest.createdAt.getTime() ? latest : null;
-    const stamp = reward ? before : latest?.type === "stamp" ? latest : null;
+    const recent = await tx.select().from(events).where(eq(events.cardId, cardId)).orderBy(desc(events.id)).limit(4);
+    // One tap writes up to four entries with the same time: the stamp, a doubled one, and any rewards they banked.
+    const end = recent.findIndex((e) => e.type === "stamp");
+    const tap = end < 0 ? [] : recent.slice(0, end + 1);
+    const rewards = tap.filter((e) => e.type === "reward_earned");
+    const bonus = tap.find((e) => e.type === "adjust" && e.note === DOUBLE_NOTE);
+    const stamp = tap.length === 1 + rewards.length + (bonus ? 1 : 0) && tap.every((e) => e.createdAt.getTime() === tap[0].createdAt.getTime()) ? tap[end] : null;
     if (!stamp || stamp.source !== "barista_scan" || now.getTime() - stamp.createdAt.getTime() > UNDO_WINDOW_MS) throw new NothingToUndo();
 
     let pendingRewards = card.pendingRewards;
-    let stamps = Math.max(0, card.stamps - 1);
-    if (reward?.note) {
-      const i = pendingRewards.lastIndexOf(reward.note);
+    for (const { note } of rewards) {
+      const i = note ? pendingRewards.lastIndexOf(note) : -1;
       if (i < 0) throw new NothingToUndo();
       pendingRewards = [...pendingRewards.slice(0, i), ...pendingRewards.slice(i + 1)];
+    }
+    let stamps = card.stamps;
+    for (let i = 0; i < (bonus ? 2 : 1); i++) {
       // A final reward reset the card to 0; put it back one short of full.
-      if (card.stamps === 0) stamps = shop.stampsRequired - 1;
+      stamps = stamps === 0 && rewards.length ? shop.stampsRequired - 1 : Math.max(0, stamps - 1);
     }
     const [prev] = await tx
       .select({ at: events.createdAt })
@@ -476,7 +501,11 @@ export async function undoLastStamp(db: Db, shopId: string, cardId: string, who:
       .set({ stamps, pendingRewards, lastStampedAt: prev?.at ?? null, updatedAt: now })
       .where(eq(cards.id, cardId))
       .returning();
-    const evs = await appendEvents(tx, [{ shopId, cardId, type: "adjust", delta: -1, source: who.source, actor: who.actor ?? null, note: reward ? `${UNDO_NOTE} (reward taken back)` : UNDO_NOTE, createdAt: now }]);
+    if (bonus) {
+      await appendEvents(tx, [{ shopId, cardId, type: "adjust", delta: -1, source: who.source, actor: who.actor ?? null, note: `${DOUBLE_NOTE} (taken back)`, createdAt: now }]);
+      await tx.delete(offerUses).where(and(eq(offerUses.cardId, cardId), eq(offerUses.createdAt, stamp.createdAt)));
+    }
+    const evs = await appendEvents(tx, [{ shopId, cardId, type: "adjust", delta: -1, source: who.source, actor: who.actor ?? null, note: rewards.length ? `${UNDO_NOTE} (reward taken back)` : UNDO_NOTE, createdAt: now }]);
     return { card: updated, events: evs };
   });
 }

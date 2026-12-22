@@ -1,12 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { db } from "@/lib/db/client";
 import { getShopBySlug, publicShop } from "@/lib/db/queries/shops";
 import { getCard, resolveCard, setCardEmail, setCardFirstName } from "@/lib/db/queries/cards";
 import { confirmCardEmail, confirmCardPhone, finishCard, foldGuestInto, joinCard, resetCard, stampCard } from "@/lib/domain/cards";
 import { isGuestCard } from "@/lib/domain/identity";
+import { setOffersOptIn } from "@/lib/domain/offers";
 import { checkCode, sendCode, smsTestMode, SmsNotConfigured, SmsRefused } from "@/lib/sms/verify";
 import { formatPhone, maskPhone, parseCode, parsePhone } from "@/lib/validation/phone";
 import { DEMO_SHOP_SLUG } from "@/lib/site";
@@ -285,6 +287,25 @@ export async function finishCardDetails(slug: string, cardId: string, _prev: Fin
   }
   track("card_details_added", { marketing_opt_in: formData.get("marketing") === "on" }, { shopSlug: slug });
   return { sentTo: maskEmail(f.email) };
+}
+
+export type OffersState = { error?: string };
+
+/** The "offers on this card" switch. Off until the customer turns it on; every change is logged. */
+export async function setCardOffers(slug: string, cardId: string, on: boolean): Promise<OffersState> {
+  const shop = await getShopBySlug(db, slug);
+  if (!shop) return { error: "Shop not found." };
+  if (!(await holdsCard(shop.id, cardId))) return { error: "Open this card on the phone that has it." };
+  const target = await resolveCard(db, shop.id, cardId);
+  if (!target) return { error: "Card not found." };
+  const rl = await checkRateLimit(db, `offers:${target.id}`, 20, 60 * 60_000);
+  // Turning them off always works, however often they've changed their mind.
+  if (on && !rl.allowed) return { error: "Too many changes. Try again in an hour." };
+  const card = await setOffersOptIn(db, shop.id, target.id, on, consentWording("wallet_offers", shop.name));
+  if (card) scheduleWalletUpdate(shop, card);
+  track(on ? "offers_on" : "offers_off", {}, { shopSlug: slug });
+  revalidatePath(`/${slug}/card/${cardId}`);
+  return {};
 }
 
 export type CardStatus = { movedTo?: string; inWallet: boolean };

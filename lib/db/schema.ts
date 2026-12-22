@@ -146,6 +146,8 @@ export const cards = pgTable(
     welcomeNudgedAt: timestamp("welcome_nudged_at", { withTimezone: true }),
     /** Set when this guest card was folded into another card on the same phone; its pass shows as voided. */
     mergedIntoId: uuid("merged_into_id"),
+    /** The customer turned on "offers on my card". Off unless they do; every change is logged in consents. */
+    offersOptIn: boolean("offers_opt_in").notNull().default(false),
     lastStampedAt: timestamp("last_stamped_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -185,7 +187,8 @@ export const events = pgTable(
   ],
 );
 
-export const CONSENT_KINDS = ["terms", "marketing"] as const;
+/** marketing: offers by email. wallet_offers: offers on the stamp card itself. */
+export const CONSENT_KINDS = ["terms", "marketing", "wallet_offers"] as const;
 export type ConsentKind = (typeof CONSENT_KINDS)[number];
 
 /**
@@ -204,6 +207,42 @@ export const consents = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("consents_card_kind_created").on(t.cardId, t.kind, t.createdAt)],
+);
+
+/** double: two stamps a visit. extra: something free, once per customer. message: just words. */
+export const OFFER_KINDS = ["double", "extra", "message"] as const;
+export type OfferKind = (typeof OFFER_KINDS)[number];
+
+/** An offer a café put on the cards of customers who turned offers on. One runs at a time. */
+export const offers = pgTable(
+  "offers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    shopId: uuid("shop_id").notNull().references(() => shops.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: OFFER_KINDS }).notNull(),
+    /** What the customer reads. Fixed wording for "double". */
+    text: text("text").notNull(),
+    /** Last day it runs, as the owner picked it (YYYY-MM-DD), and the moment that day ends for them. */
+    endsOn: text("ends_on").notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    /** Set when the owner stops it early, or once the daily job has cleared it off the passes. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** How many customers it was sent to. */
+    recipients: integer("recipients").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("offers_shop_created").on(t.shopId, t.createdAt)],
+);
+
+/** Who used an offer. The key is what makes a free extra once per customer. */
+export const offerUses = pgTable(
+  "offer_uses",
+  {
+    offerId: uuid("offer_id").notNull().references(() => offers.id, { onDelete: "cascade" }),
+    cardId: uuid("card_id").notNull().references(() => cards.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.offerId, t.cardId] })],
 );
 
 export const walletRegistrations = pgTable(
@@ -273,6 +312,7 @@ export type NewCard = typeof cards.$inferInsert;
 export type Event = typeof events.$inferSelect;
 export type NewEvent = typeof events.$inferInsert;
 export type Consent = typeof consents.$inferSelect;
+export type Offer = typeof offers.$inferSelect;
 export type NewConsent = typeof consents.$inferInsert;
 export type Owner = typeof owners.$inferSelect;
 export type WalletRegistration = typeof walletRegistrations.$inferSelect;

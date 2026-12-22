@@ -11,6 +11,12 @@ const ICONS: Record<string, React.ReactNode> = {
       <path d="M2.5 17c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5M13.5 4.2a3 3 0 0 1 0 5.6M15.5 12.8c1.2.6 2 1.9 2.3 4.2" />
     </>
   ),
+  offers: (
+    <>
+      <path d="M10.8 3H16a1 1 0 0 1 1 1v5.2a1 1 0 0 1-.3.7l-6.8 6.8a1 1 0 0 1-1.4 0l-5.2-5.2a1 1 0 0 1 0-1.4l6.8-6.8a1 1 0 0 1 .7-.3z" />
+      <circle cx="13.4" cy="6.6" r="1" />
+    </>
+  ),
   activity: <path d="M2.5 10h3l2.5-6 4 12 2.5-6h3" />,
   settings: (
     <>
@@ -29,6 +35,7 @@ const ICONS: Record<string, React.ReactNode> = {
 const ITEMS = [
   { href: "/dashboard", label: "Overview", icon: "overview" },
   { href: "/dashboard/customers", label: "Customers", icon: "customers" },
+  { href: "/dashboard/offers", label: "Offers", icon: "offers" },
   { href: "/dashboard/activity", label: "Activity", icon: "activity" },
   { href: "/dashboard/print", label: "Print", icon: "print" },
   { href: "/dashboard/settings", label: "Settings", icon: "settings" },
@@ -37,7 +44,7 @@ const ITEMS = [
 export function DashNav() {
   const path = usePathname();
   return (
-    <nav aria-label="Dashboard" className="grid grid-cols-5 gap-1 px-3 pb-3 lg:flex lg:flex-col lg:overflow-visible lg:px-3 lg:pb-6">
+    <nav aria-label="Dashboard" className="flex justify-between overflow-x-auto px-2.5 pb-3 [scrollbar-width:none] sm:px-3 lg:flex lg:flex-col lg:overflow-visible lg:px-3 lg:pb-6">
       <p className="hidden px-3 pb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-cream/45 lg:block">Menu</p>
       {ITEMS.map((it) => {
         const active = it.href === "/dashboard" ? path === "/dashboard" : path.startsWith(it.href);
@@ -46,7 +53,7 @@ export function DashNav() {
             key={it.href}
             href={it.href}
             aria-current={active ? "page" : undefined}
-            className={`group flex items-center justify-center gap-3 whitespace-nowrap rounded-full px-1 py-2.5 text-[12px] font-medium transition-colors min-[380px]:text-[13px] sm:text-sm lg:justify-start lg:rounded-xl lg:px-3 lg:py-2 ${
+            className={`group flex items-center justify-center gap-3 whitespace-nowrap rounded-full px-1.5 py-2.5 text-[12px] font-medium tracking-[-0.01em] transition-colors min-[420px]:px-2.5 min-[420px]:text-[13px] sm:px-4 sm:text-sm lg:justify-start lg:rounded-xl lg:px-3 lg:py-2 ${
               active ? "bg-cream text-accent" : "text-cream/75 hover:bg-white/10 hover:text-cream"
             }`}
           >

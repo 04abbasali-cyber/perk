@@ -18,8 +18,10 @@ import { eq } from "drizzle-orm";
 import { Badge } from "@/components/ui/badge";
 import { CardSheet, SHEET_TEXT, SHEET_TITLE } from "../../shop-header";
 import { ClaimRow } from "./claim-row";
-import { AutoAddToWallet, BackupForm, ClaimDetails, DemoStamper, FinishCardForm, OpenByText, PhoneForm, SendOpenLink } from "./client";
+import { AutoAddToWallet, BackupForm, ClaimDetails, DemoStamper, FinishCardForm, OffersSwitch, OpenByText, PhoneForm, SendOpenLink } from "./client";
 import { canRedeem, welcomeWaiting } from "@/lib/domain/identity";
+import { liveOffer } from "@/lib/domain/offers";
+import { offerDay } from "@/lib/domain/offer-text";
 import { smsEnabled } from "@/lib/sms/verify";
 import { formatPhone, maskPhone } from "@/lib/validation/phone";
 import { consentWording } from "@/lib/domain/consent";
@@ -79,6 +81,7 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
     </div>
   );
 
+  const offer = demo ? null : await liveOffer(db, card);
   // One list for everything still to claim: the number first and open, the email one tap below it.
   const stampsWord = (n: number) => `${n} free ${n === 1 ? "stamp" : "stamps"}`;
   const needsEmail = !card.email || emailPending;
@@ -146,6 +149,14 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
         {!urgent && <div className="px-4 pb-4">{code(156)}{counterNote}</div>}
       </LiveStampCard>
       {notices}
+      {offer && (
+        <section className="mt-5 rounded-[24px] border border-honey/50 bg-honey/10 px-5 py-4" aria-label="Offer">
+          <p className="text-[21px] font-heading leading-[1.2] [text-wrap:balance]">{offer.text}</p>
+          <p className="mt-1 text-[14px] text-ink-soft">
+            Until {offerDay(offer.endsOn)}.{offer.kind === "double" ? " Every stamp counts twice." : offer.kind === "extra" ? ` Yours once${canRedeem(card) ? "; show your card at the counter." : `, after you add your ${phones ? "number" : "email"}.`}` : ""}
+          </p>
+        </section>
+      )}
       {demo && <DemoStamper slug={slug} cardId={card.id} stamps={card.stamps} total={shop.stampsRequired} reward={card.pendingRewards[0] ?? null} inWallet={inAppleWallet || !!card.googleObjectId} />}
       {urgent && claim}
 
@@ -166,6 +177,12 @@ export default async function WebCardPage({ params, searchParams }: PageProps<"/
       {/* Demo visitors are trying the product, not joining a café: no sign-up boxes, no emails or texts sent. */}
       {!urgent && !demo && claim}
       {!demo && backup}
+      {!demo && (
+        <section id="offers" className="mt-6 scroll-mt-6 rounded-[24px] border border-line bg-paper p-5">
+          <h2 className="mb-1.5 text-[20px]">Offers</h2>
+          <OffersSwitch slug={slug} cardId={card.id} on={card.offersOptIn} label={consentWording("wallet_offers", shop.name)} />
+        </section>
+      )}
       {shop.rewardTiers.length > 0 && (
         <section className="mt-6 px-1">
           <h2 className="text-[20px]">What you can earn</h2>

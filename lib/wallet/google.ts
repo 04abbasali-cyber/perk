@@ -3,7 +3,7 @@ import { askLabel, canRedeem, redeemAsk, welcomeWaiting } from "@/lib/domain/ide
 import { JWT } from "google-auth-library";
 import { importPKCS8, SignJWT } from "jose";
 import { and, eq, isNotNull } from "drizzle-orm";
-import { cards, type Card, type Shop } from "@/lib/db/schema";
+import { cards, type Card, type Offer, type Shop } from "@/lib/db/schema";
 import { getEnv, pemFromEnv } from "@/lib/env";
 import { db } from "@/lib/db/client";
 import { setGoogleClassId } from "@/lib/db/queries/shops";
@@ -13,6 +13,8 @@ import { describeTiers, nextReward, rewardTiers, stampsLabel, summarizeRewards }
 import { PRODUCT_NAME } from "@/lib/site";
 import { nearbyLocation } from "./nearby";
 import { markWelcomeNudge } from "@/lib/domain/cards";
+import { liveOffer } from "@/lib/domain/offers";
+import { offerLine } from "@/lib/domain/offer-text";
 
 const API = "https://walletobjects.googleapis.com/walletobjects/v1";
 const SCOPE = "https://www.googleapis.com/auth/wallet_object.issuer";
@@ -63,7 +65,7 @@ export function buildLoyaltyClass(shop: Shop, issuerId: string, appUrl: string) 
   };
 }
 
-export function buildLoyaltyObject(shop: Shop, card: Card, issuerId: string, appUrl: string) {
+export function buildLoyaltyObject(shop: Shop, card: Card, issuerId: string, appUrl: string, offer: Pick<Offer, "text" | "endsOn"> | null = null) {
   const next = nextReward(card.stamps, shop);
   const count = `${card.stamps} / ${shop.stampsRequired}`;
   return {
@@ -82,13 +84,14 @@ export function buildLoyaltyObject(shop: Shop, card: Card, issuerId: string, app
     },
     textModulesData: [
       ...(emailPrompt(card) ? [{ id: "email", ...emailPrompt(card)! }] : []),
+      ...(offer ? [{ id: "offer", header: "Offer", body: offerLine(offer) }] : []),
       ...(card.pendingRewards.length > 0 ? [{ id: "ready", header: "Ready to redeem", body: summarizeRewards(card.pendingRewards) }] : []),
       { id: "stamps", header: "Stamps", body: count },
       { id: "togo", header: "To go", body: stampsLabel(next.left) },
       { id: "reward", header: rewardTiers(shop).length > 1 ? "Next reward" : "Reward", body: next.reward },
       { id: "how", header: "How it works", body: `${describeTiers(shop)}. Show this card at the counter.` },
     ],
-    linksModuleData: { uris: [{ id: "card", uri: cardPassLink(appUrl, shop.slug, card), description: emailPrompt(card) ? "Add my details" : "Open my card" }] },
+    linksModuleData: { uris: [{ id: "card", uri: cardPassLink(appUrl, shop.slug, card), description: emailPrompt(card) ? "Add my details" : "Open my card" }, ...(card.offersOptIn ? [{ id: "offers", uri: `${cardPassLink(appUrl, shop.slug, card)}#offers`, description: "Turn offers off" }] : [])] },
   };
 }
 
@@ -113,6 +116,18 @@ export function lockedRewardMessage(card: EmailCard): { id: string; header: stri
 
 type GoogleMessage = { id: string; header: string; body: string };
 type ObjectResponse = { messages?: Array<{ id?: string }> };
+
+/** The notification for an offer. Its id makes it once per offer. Google writes the lock-screen line itself; this shows when they tap it. */
+export function offerMessage(shop: Pick<Shop, "name">, offer: Pick<Offer, "id" | "text" | "endsOn">): GoogleMessage {
+  return { id: `${OFFER_MESSAGE}${offer.id}`, header: `Offer from ${shop.name}`, body: offerLine(offer) };
+}
+const OFFER_MESSAGE = "offer-";
+
+/** The pass's messages without offers that ended, were used, or whose owner turned offers off. Null when there are none to drop. */
+export function withoutOldOffers<T extends { id?: string }>(messages: T[] | undefined, live: string | null): T[] | null {
+  const keep = (messages ?? []).filter((m) => !m.id?.startsWith(OFFER_MESSAGE) || m.id === `${OFFER_MESSAGE}${live}`);
+  return keep.length === (messages ?? []).length ? null : keep;
+}
 
 /** Adds a notifying message unless one with that id is already on the pass. Google allows about 3 a day. */
 async function notifyOnce(objectId: string, have: ObjectResponse | undefined, m: GoogleMessage): Promise<void> {
@@ -192,9 +207,9 @@ export async function updateGoogleClass(shop: Shop): Promise<void> {
  * PATCH every saved object in the shop. The class only carries branding; the stamp target and the
  * tier text live on each object, so a program change has to reach them one by one.
  */
-export async function updateGoogleObjects(shop: Shop, concurrency = 6): Promise<void> {
+export async function updateGoogleObjects(shop: Shop, opts: { /** Only cards that get offers. */ offersOnly?: boolean } = {}, concurrency = 6): Promise<void> {
   if (!isGoogleConfigured()) return;
-  const rows = await db.select().from(cards).where(and(eq(cards.shopId, shop.id), isNotNull(cards.googleObjectId)));
+  const rows = await db.select().from(cards).where(and(eq(cards.shopId, shop.id), isNotNull(cards.googleObjectId), opts.offersOnly ? eq(cards.offersOptIn, true) : undefined));
   let next = 0;
   const worker = async () => {
     while (next < rows.length) {
@@ -215,7 +230,7 @@ export const googleWallet: WalletProvider = {
     if (!isGoogleConfigured()) throw new Error("Google Wallet is not configured");
     const issuerId = e.GOOGLE_WALLET_ISSUER_ID!;
     await ensureClass(shop);
-    const object = buildLoyaltyObject(shop, card, issuerId, e.NEXT_PUBLIC_APP_URL);
+    const object = buildLoyaltyObject(shop, card, issuerId, e.NEXT_PUBLIC_APP_URL, await liveOffer(db, card));
     const classObj = buildLoyaltyClass(shop, issuerId, e.NEXT_PUBLIC_APP_URL);
     const jwt = await buildSaveJwt(object, classObj, e.GOOGLE_WALLET_SA_EMAIL!, pemFromEnv(e.GOOGLE_WALLET_SA_KEY_PEM)!, [e.NEXT_PUBLIC_APP_URL]);
     await setGoogleObjectId(db, shop.id, card.id, object.id);
@@ -224,7 +239,8 @@ export const googleWallet: WalletProvider = {
   async updatePass(shop, card) {
     const e = getEnv();
     if (!isGoogleConfigured() || !card.googleObjectId) return;
-    const body = buildLoyaltyObject(shop, card, e.GOOGLE_WALLET_ISSUER_ID!, e.NEXT_PUBLIC_APP_URL);
+    const offer = await liveOffer(db, card);
+    const body = buildLoyaltyObject(shop, card, e.GOOGLE_WALLET_ISSUER_ID!, e.NEXT_PUBLIC_APP_URL, offer);
     if (e.WALLET_DRY_RUN_BOOL) return console.log("[google] dry-run: would PATCH object", card.googleObjectId);
     let updated: ObjectResponse;
     try {
@@ -233,6 +249,9 @@ export const googleWallet: WalletProvider = {
       if ((err as { response?: { status?: number } }).response?.status === 404) return; // never saved
       throw err;
     }
+    const keep = withoutOldOffers(updated.messages, offer?.id ?? null);
+    if (keep) await client().request({ url: `${API}/loyaltyObject/${card.googleObjectId}`, method: "PATCH", data: { messages: keep } });
+    if (offer) await notifyOnce(card.googleObjectId, updated, offerMessage(shop, offer));
     const locked = lockedRewardMessage(card);
     if (locked) await notifyOnce(card.googleObjectId, updated, locked);
   },
