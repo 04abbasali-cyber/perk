@@ -9,7 +9,7 @@ import { googleSignInEnabled } from "@/lib/auth/providers";
 
 export const metadata = {
   title: "Design your stamp card",
-  description: "Design your café's digital stamp card in a minute. Free 60-day pilot, no payment details.",
+  description: "Design your café's digital stamp card in a minute. Free 30-day pilot, no payment details.",
 };
 
 /** Public entry to onboarding: design first, account last. Signed-in owners finish on /onboarding. */

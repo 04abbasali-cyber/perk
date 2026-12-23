@@ -216,7 +216,7 @@ function Flow({ appHost, signedIn, seed, seedFromUrl = false, startAt, google = 
                   <div className="space-y-2">
                     <label htmlFor="email" className="block text-sm font-semibold">Your email</label>
                     <input id="email" name="email" type="email" required autoComplete="email" placeholder="you@yourcafe.com" className={`h-12 w-full rounded-xl border bg-paper px-4 text-base focus:outline-none focus:ring-2 focus:ring-accent/40 ${errors.email ? "border-danger" : "border-line"}`} />
-                    {errors.email ? <p className="text-sm text-danger">{errors.email}</p> : <p className="text-sm text-ink-muted">Your 60-day pilot is free. We&rsquo;ll never share your email.</p>}
+                    {errors.email ? <p className="text-sm text-danger">{errors.email}</p> : <p className="text-sm text-ink-muted">Your 30-day pilot is free. We&rsquo;ll never share your email.</p>}
                   </div>
                   <SubmitRow back={() => go(1)} label="Email me my link" pending={saving || googling} />
                   <p className="text-xs text-ink-muted">By continuing you agree to our <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link>.</p>

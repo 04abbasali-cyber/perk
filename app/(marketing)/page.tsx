@@ -13,7 +13,7 @@ import "./marketing.css";
 
 export const metadata = {
   title: { absolute: "Punchline: digital stamp cards for independent cafés" },
-  description: "Stamp cards that live in Apple Wallet and Google Wallet. We set it up, print your counter stand and train your staff. Free 60-day pilot, then CA$39/month.",
+  description: "Stamp cards that live in Apple Wallet and Google Wallet. We set it up, print your counter stand and train your staff. Free 30-day pilot, then CA$50/month.",
 };
 
 const PILOT_HREF = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Punchline pilot for my café")}`;
@@ -286,13 +286,13 @@ export default function MarketingPage() {
           <div className="pl-ticket" data-ticket>
             <div className="pl-ticket-stub">
               <p className="pl-ticket-kicker">Pilot</p>
-              <p className="pl-ticket-big">60 days free</p>
+              <p className="pl-ticket-big">30 days free</p>
               <p className="pl-ticket-small">No card details. If it&rsquo;s not bringing people back, we part as friends.</p>
               <span className="pl-ticket-punch" data-punch aria-hidden />
             </div>
             <div className="pl-ticket-main">
               <p className="pl-ticket-kicker">Then</p>
-              <p className="pl-price"><span className="pl-price-cur">CA$</span>39<span className="pl-price-per">/month</span></p>
+              <p className="pl-price"><span className="pl-price-cur">CA$</span>50<span className="pl-price-per">/month</span></p>
               <ul className="pl-ticket-list">
                 <li>Setup, counter stand and staff training</li>
                 <li>Apple Wallet and Google Wallet</li>
@@ -300,7 +300,7 @@ export default function MarketingPage() {
                 <li>Owner dashboard and staff scanner</li>
                 <li>Cancel any time, keep your customer list</li>
               </ul>
-              <Link href="/start" className="pl-btn">Start your free 60 days</Link>
+              <Link href="/start" className="pl-btn">Start your free 30 days</Link>
               <p className="pl-ticket-note">No payment details. Rather talk first? <a href={PILOT_HREF}>Book a 15-minute call</a>.</p>
             </div>
           </div>
@@ -315,7 +315,7 @@ export default function MarketingPage() {
             <Faq q="Do my customers need to download an app?" a="No. They scan the QR on your counter stand, tap Add, and the card goes straight into Apple Wallet or Google Wallet. Adding an email afterwards lets them redeem rewards and get the card back on a new phone." />
             <Faq q="Do I need a scanner or a tablet?" a="No. Staff use any phone with a camera. They open the staff page with a PIN, point it at the customer's card and tap +1." />
             <Faq q="Does it work on Android?" a="Yes. iPhones get an Apple Wallet card, Android phones get a Google Wallet card. Same stamps, same rewards." />
-            <Faq q="What happens after the 60 days?" a="If you're happy, it's CA$39 a month. If not, we switch it off and send you your customer list. No contract either way." />
+            <Faq q="What happens after the 30 days?" a="If you're happy, it's CA$50 a month. If not, we switch it off and send you your customer list. No contract either way." />
             <Faq q="Will my customers get spammed?" a="No. Their phone hears from you when a stamp is added and when a reward is ready, plus a nearby reminder if you switch it on. Offers only go to customers who turned them on, at most two a month, and they can switch them off on their card." />
             <Faq q="Where is customer data stored?" a="In a Canadian data centre. Every customer belongs to your café, and you can export the list any time." />
             <Faq q="What if someone loses their phone?" a="Their card is tied to their email, so we can send it again. You can also fix anyone's stamps from your dashboard." />
@@ -326,7 +326,7 @@ export default function MarketingPage() {
         <section className="pl-final" data-final aria-labelledby="final-title">
           <PunchlineMark className="pl-final-mark" parts />
           <h2 id="final-title" className="pl-final-title">Let&rsquo;s get your regulars counting.</h2>
-          <p className="pl-final-sub">Free for 60 days. We set it up, you serve the coffee.</p>
+          <p className="pl-final-sub">Free for 30 days. We set it up, you serve the coffee.</p>
           <div className="pl-final-ctas">
             <Link href="/start" className="pl-btn pl-btn--paper">Design your card</Link>
             <a href={PILOT_HREF} className="pl-final-link">or book a 15-minute call</a>
