@@ -14,6 +14,8 @@ import { resolveCard } from "@/lib/db/queries/cards";
 import type { Card, Shop } from "@/lib/db/schema";
 import { giveExtra, liveOffer } from "@/lib/domain/offers";
 import { track } from "@/lib/analytics";
+import { shopBillingState } from "@/lib/billing/stripe";
+import { isPaused, PAUSED_STAFF_MESSAGE } from "@/lib/billing/state";
 
 export type ActionResult = CardView | { error: string; recentAt?: string };
 export type NameMatch = { id: string; firstName: string; shortCode: string; stamps: number; /** Last four digits of the saved number, if any. */ phoneLast4: string | null };
@@ -93,6 +95,7 @@ export async function staffSearch(slug: string, q: string): Promise<NameMatch[]>
 /** `confirmed` is true once staff tapped "add another" after the recent-stamp warning. */
 export async function staffStamp(slug: string, cardId: string, confirmed = false): Promise<ActionResult> {
   const shop = await requireStaffShop(slug);
+  if (isPaused(shopBillingState(shop))) return { error: PAUSED_STAFF_MESSAGE };
   try {
     const r = await stampCard(db, shop.id, cardId, { source: "barista_scan", actor: "staff" }, new Date(), { confirmRecent: confirmed });
     if (!r.duplicate) {

@@ -10,6 +10,8 @@ import { readCardCookie, setCardCookie } from "@/lib/cookies/card-cookie";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { scheduleWalletUpdate } from "@/lib/wallet";
 import { track } from "@/lib/analytics";
+import { shopBillingState } from "@/lib/billing/stripe";
+import { isPaused } from "@/lib/billing/state";
 
 /** Google sends the customer back here with a code; turn it into their card. */
 export async function GET(req: NextRequest) {
@@ -37,6 +39,8 @@ export async function GET(req: NextRequest) {
   }
 
   if (intent.do === "join") {
+    // Paused for billing: no new cards. The shop page explains.
+    if (isPaused(shopBillingState(shop))) return NextResponse.redirect(new URL(`/${shop.slug}`, app));
     const h = await headers();
     const ip = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "unknown").trim();
     const rl = await checkRateLimit(db, `card_create:${ip}`, 30, 60 * 60_000);

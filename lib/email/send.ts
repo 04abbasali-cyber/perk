@@ -84,3 +84,8 @@ export async function sendMagicLinkEmail(to: string, url: string): Promise<void>
 export async function sendCardLinkEmail(to: string, shop: PublicShop, url: string, opts: { welcomeStamps?: number } = {}): Promise<void> {
   await deliver(to, buildCardLinkEmail({ shop, url, welcomeStamps: opts.welcomeStamps }), "Card link email", url);
 }
+
+/** Billing reminder to a café owner. Without an email service, development logs it instead. */
+export async function sendOwnerEmail(to: string, content: EmailContent, url: string): Promise<void> {
+  await deliver(to, content, `Billing email "${content.subject}"`, url, { operatorOnly: true });
+}

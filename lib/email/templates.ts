@@ -71,3 +71,15 @@ ${button(url, `Collect ${stamps}`, shop.brandColor)}
 ${REPLY_HTML}${WRAP_CLOSE}`;
   return { subject, text, html };
 }
+
+/** Billing reminders to café owners: trial ending, payment needed, paused. */
+export function buildBillingEmail(p: { heading: string; body: string[]; url: string; cta: string }): EmailContent {
+  const subject = p.heading;
+  const text = `${p.heading}\n\n${p.body.join("\n\n")}\n\n${p.cta}: ${p.url}\n\n${REPLY_TEXT}`;
+  const html = `${WRAP_OPEN}
+<h1 style="font-family:Georgia,serif;font-weight:500;color:#1f4d3a;font-size:22px;margin:0 0 12px">${escapeHtml(p.heading)}</h1>
+${p.body.map((b) => `<p style="color:#525252">${escapeHtml(b)}</p>`).join("\n")}
+${button(p.url, escapeHtml(p.cta), "#1f4d3a")}
+${REPLY_HTML}${WRAP_CLOSE}`;
+  return { subject, text, html };
+}

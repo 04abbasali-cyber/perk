@@ -11,6 +11,8 @@ import { checkRateLimit } from "@/lib/security/rate-limit";
 import { detectPlatform } from "@/lib/ua";
 import { isGoogleConfigured } from "@/lib/wallet/google";
 import { track } from "@/lib/analytics";
+import { shopBillingState } from "@/lib/billing/stripe";
+import { isPaused } from "@/lib/billing/state";
 
 /** Link previews and crawlers fetch URLs too; they must never create cards. */
 const BOT_RE = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|discord|slack|embedly|quora|pinterest|vkshare|w3c_validator|curl|wget|python|node-fetch|axios|headless/i;
@@ -35,6 +37,8 @@ export async function GET(req: Request, ctx: RouteContext<"/[slug]/add">) {
   let card = held ? await resolveCard(db, shop.id, held) : null;
   const reused = !!card;
   if (!card) {
+    // Paused for billing: no new cards. The shop page explains.
+    if (isPaused(shopBillingState(shop))) return to(`/${slug}`);
     const ip = (req.headers.get("x-forwarded-for")?.split(",")[0] ?? req.headers.get("x-real-ip") ?? "unknown").trim();
     const rl = await checkRateLimit(db, `card_create:${ip}`, 30, 60 * 60_000);
     if (!rl.allowed) return to(`/${slug}?error=rate_limited`);

@@ -37,6 +37,12 @@ const schema = z.object({
   TWILIO_VERIFY_SERVICE_SID: z.string().optional(),
   /** "1": print codes to the server log instead of texting (the default outside production without Twilio). */
   SMS_DRY_RUN: z.string().optional(),
+  /** Stripe secret key (sk_test_… or sk_live_…). Unset: billing is off, nobody is asked to pay or paused. */
+  STRIPE_SECRET_KEY: z.string().optional(),
+  /** Signing secret of the webhook endpoint /api/stripe/webhook (whsec_…). */
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  /** Optional monthly Price to subscribe cafés to. Unset: CA$50/month is described inline at checkout. */
+  STRIPE_PRICE_ID: z.string().optional(),
   NEXT_PUBLIC_POSTHOG_KEY: z.string().optional(),
   NEXT_PUBLIC_POSTHOG_HOST: z.string().optional(),
 });

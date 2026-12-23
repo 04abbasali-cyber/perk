@@ -20,6 +20,8 @@ import { AppleWalletBadge, GoogleWalletBadge } from "@/components/wallet-badges"
 import { Qr } from "@/components/qr";
 import { PRODUCT_NAME } from "@/lib/site";
 import { googleSignInEnabled } from "@/lib/auth/providers";
+import { shopBillingState } from "@/lib/billing/stripe";
+import { isPaused, PAUSED_SIGNUP_MESSAGE } from "@/lib/billing/state";
 
 export default async function ShopLandingPage({ params, searchParams }: PageProps<"/[slug]">) {
   const { slug } = await params;
@@ -41,6 +43,7 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
   const onJoin = joinShop.bind(null, slug);
   // On a phone whose wallet we support, one tap adds the card (details later, on the card).
   const instant = platform === "ios" || (platform === "android" && isGoogleConfigured());
+  const paused = isPaused(shopBillingState(shop));
   const googleHref = (web: boolean) => {
     if (!googleSignInEnabled()) return undefined;
     const p = new URLSearchParams({ do: "join" });
@@ -83,6 +86,8 @@ export default async function ShopLandingPage({ params, searchParams }: PageProp
               <Link href={`/${slug}/card/${existing.id}`} className={buttonClass("ink", "lg", "h-14 w-full")}>Open my card</Link>
               <WalletButtons platform={platform} onApple={onApple} onGoogle={onGoogle} compact layout="stack" />
             </div>
+          ) : paused ? (
+            <p className="rounded-2xl border border-line bg-paper px-5 py-4 text-[15px] leading-[1.5] text-ink-soft" role="status">{PAUSED_SIGNUP_MESSAGE}</p>
           ) : instant ? (
             <div className="flex flex-col">
               <a href={`/${slug}/add`} className="flex justify-center transition-transform active:scale-[0.98]" aria-label={platform === "ios" ? "Add to Apple Wallet" : "Add to Google Wallet"}>

@@ -1,6 +1,7 @@
 import {
   pgTable, text, uuid, integer, timestamp, bigserial, primaryKey, uniqueIndex, index, jsonb, boolean, doublePrecision,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { AdapterAccountType } from "next-auth/adapters";
 
 export const STAMP_MODES = ["barista", "customer"] as const;
@@ -69,6 +70,20 @@ export const shops = pgTable("shops", {
   longitude: doublePrecision("longitude"),
   /** Optional lock-screen line for Apple. Blank means a default built from the card. */
   nearbyText: text("nearby_text"),
+  /** End of the free pilot. No card is asked for at sign-up; the café adds one in the dashboard before this. */
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }).notNull().default(sql`now() + interval '30 days'`),
+  /** Never billed or paused (demo and test cafés, friends). Shops that existed before billing start exempt. */
+  billingExempt: boolean("billing_exempt").notNull().default(false),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  /** Stripe's subscription status as last seen (trialing, active, past_due, canceled, unpaid, ...). */
+  subscriptionStatus: text("subscription_status"),
+  subscriptionPeriodEnd: timestamp("subscription_period_end", { withTimezone: true }),
+  subscriptionCancelAtPeriodEnd: boolean("subscription_cancel_at_period_end").notNull().default(false),
+  /** When a renewal first failed; the grace period counts from here. Cleared once a payment goes through. */
+  pastDueSince: timestamp("past_due_since", { withTimezone: true }),
+  /** Which billing reminder emails have gone out (see lib/billing/reminders.ts). */
+  billingEmailStage: integer("billing_email_stage").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

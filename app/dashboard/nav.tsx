@@ -24,6 +24,12 @@ const ICONS: Record<string, React.ReactNode> = {
       <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" />
     </>
   ),
+  billing: (
+    <>
+      <rect x="2.5" y="4.5" width="15" height="11" rx="1.5" />
+      <path d="M2.5 8h15M5.5 12.5h3" />
+    </>
+  ),
   print: (
     <>
       <path d="M5.5 7V3h9v4M5.5 14h-2a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2" />
@@ -39,6 +45,8 @@ const ITEMS = [
   { href: "/dashboard/activity", label: "Activity", icon: "activity" },
   { href: "/dashboard/print", label: "Print", icon: "print" },
   { href: "/dashboard/settings", label: "Settings", icon: "settings" },
+  // Six tabs fill a phone's width: on phones Billing sits in the footer (and the banner links to it).
+  { href: "/dashboard/billing", label: "Billing", icon: "billing", desktopOnly: true },
 ];
 
 export function DashNav() {
@@ -53,7 +61,7 @@ export function DashNav() {
             key={it.href}
             href={it.href}
             aria-current={active ? "page" : undefined}
-            className={`group flex items-center justify-center gap-3 whitespace-nowrap rounded-full px-1.5 py-2.5 text-[12px] font-medium tracking-[-0.01em] transition-colors min-[420px]:px-2.5 min-[420px]:text-[13px] sm:px-4 sm:text-sm lg:justify-start lg:rounded-xl lg:px-3 lg:py-2 ${
+            className={`group ${"desktopOnly" in it ? "hidden lg:flex" : "flex"} items-center justify-center gap-3 whitespace-nowrap rounded-full px-1.5 py-2.5 text-[12px] font-medium tracking-[-0.01em] transition-colors min-[420px]:px-2.5 min-[420px]:text-[13px] sm:px-4 sm:text-sm lg:justify-start lg:rounded-xl lg:px-3 lg:py-2 ${
               active ? "bg-cream text-accent" : "text-cream/75 hover:bg-white/10 hover:text-cream"
             }`}
           >

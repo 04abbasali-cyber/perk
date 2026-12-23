@@ -315,7 +315,7 @@ export default function MarketingPage() {
             <Faq q="Do my customers need to download an app?" a="No. They scan the QR on your counter stand, tap Add, and the card goes straight into Apple Wallet or Google Wallet. Adding an email afterwards lets them redeem rewards and get the card back on a new phone." />
             <Faq q="Do I need a scanner or a tablet?" a="No. Staff use any phone with a camera. They open the staff page with a PIN, point it at the customer's card and tap +1." />
             <Faq q="Does it work on Android?" a="Yes. iPhones get an Apple Wallet card, Android phones get a Google Wallet card. Same stamps, same rewards." />
-            <Faq q="What happens after the 30 days?" a="If you're happy, it's CA$50 a month. If not, we switch it off and send you your customer list. No contract either way." />
+            <Faq q="What happens after the 30 days?" a="If you're happy, add a payment card in your dashboard and it's CA$50 a month. If not, do nothing: you can still download your customer list. No contract either way." />
             <Faq q="Will my customers get spammed?" a="No. Their phone hears from you when a stamp is added and when a reward is ready, plus a nearby reminder if you switch it on. Offers only go to customers who turned them on, at most two a month, and they can switch them off on their card." />
             <Faq q="Where is customer data stored?" a="In a Canadian data centre. Every customer belongs to your café, and you can export the list any time." />
             <Faq q="What if someone loses their phone?" a="Their card is tied to their email, so we can send it again. You can also fix anyone's stamps from your dashboard." />

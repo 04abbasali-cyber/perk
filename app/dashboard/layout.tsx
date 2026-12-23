@@ -5,6 +5,8 @@ import { DashNav } from "./nav";
 import { FeedbackLink } from "@/components/feedback-link";
 import { PunchlineMark } from "@/components/punchline-mark";
 import { PRODUCT_NAME } from "@/lib/site";
+import { shopBillingState } from "@/lib/billing/stripe";
+import { BillingBanner } from "./billing-banner";
 
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
   const { shop, ownerEmail } = await requireShop();
@@ -38,9 +40,11 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-5 py-6 lg:px-10 lg:py-7">
+        <BillingBanner state={shopBillingState(shop)} />
         {children}
         <div className="no-print mt-12 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-4 text-xs text-ink-muted lg:hidden">
           <span className="truncate">{ownerEmail}</span>
+          <Link href="/dashboard/billing" className="text-ink-soft underline">Billing</Link>
           <form action={async () => { "use server"; await signOut({ redirectTo: "/" }); }}>
             <button className="text-ink-soft underline">Sign out</button>
           </form>

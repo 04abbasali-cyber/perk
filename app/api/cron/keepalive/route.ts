@@ -6,6 +6,8 @@ import { getShopById } from "@/lib/db/queries/shops";
 import { notifyOfferWallets } from "@/lib/wallet";
 import { pruneRateLimits } from "@/lib/security/rate-limit";
 import { pruneDraftUploads } from "@/lib/storage/cleanup";
+import { sendBillingReminders } from "@/lib/billing/reminders";
+import { sendOwnerEmail } from "@/lib/email/send";
 
 /**
  * Daily Vercel Cron. Keeps the free Supabase project awake (it pauses after a week with no
@@ -29,6 +31,7 @@ export async function GET(req: Request): Promise<Response> {
     cards: () => pruneAbandonedCards(db, null),
     rateLimits: () => pruneRateLimits(db),
     uploads: () => pruneDraftUploads(),
+    billing: () => sendBillingReminders(db, sendOwnerEmail),
   };
   const results: Record<string, string> = {};
   for (const [name, run] of Object.entries(jobs)) {

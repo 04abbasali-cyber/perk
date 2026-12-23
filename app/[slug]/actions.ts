@@ -24,6 +24,8 @@ import { checkRateLimit } from "@/lib/security/rate-limit";
 import { EmailNotConfigured, sendCardLinkEmail } from "@/lib/email/send";
 import { getEnv } from "@/lib/env";
 import { track } from "@/lib/analytics";
+import { shopBillingState } from "@/lib/billing/stripe";
+import { isPaused, PAUSED_SIGNUP_MESSAGE } from "@/lib/billing/state";
 import { z } from "zod";
 
 async function clientIp(): Promise<string> {
@@ -76,6 +78,7 @@ export async function joinShop(slug: string, _prev: JoinState, formData: FormDat
     birthDay: String(formData.get("birthDay") ?? ""),
     marketing: formData.get("marketing") === "on",
   };
+  if (isPaused(shopBillingState(shop))) return { error: PAUSED_SIGNUP_MESSAGE, values };
   const parsed = parseJoinForm(formData);
   if (!parsed.ok) return { errors: parsed.errors, values };
   const f = parsed.data;

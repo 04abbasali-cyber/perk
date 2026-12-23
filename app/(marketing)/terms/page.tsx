@@ -16,7 +16,7 @@ export default function TermsPage() {
       </Section>
 
       <Section title="2. Third-party services">
-        <p>Wallet passes depend on Apple Wallet and Google Wallet, which have their own terms. We use hosting, database and email providers to run the service. We aren&rsquo;t responsible for outages or changes in those services, though we&rsquo;ll work to limit their effect on you.</p>
+        <p>Wallet passes depend on Apple Wallet and Google Wallet, which have their own terms. We use hosting, database, email and payment providers to run the service. We aren&rsquo;t responsible for outages or changes in those services, though we&rsquo;ll work to limit their effect on you.</p>
       </Section>
 
       <Section title="3. Availability and changes">
@@ -60,8 +60,14 @@ export default function TermsPage() {
         <p>You must be authorized to act for the café. You&rsquo;re responsible for keeping your sign-in email and staff PIN secure and for activity under them; change the PIN if it may have been shared beyond your staff.</p>
       </Section>
 
-      <Section title="11. Pilots and fees">
-        <p>Pilots are free for the period we agree with you. Any fees after a pilot are set out in a separate written agreement or invoice, and nothing is charged without it.</p>
+      <Section title="11. Pilot and fees">
+        <ul>
+          <li><strong>Free pilot.</strong> Every café starts with a free 30-day pilot from the day its card goes live. We don&rsquo;t ask for payment details to start.</li>
+          <li><strong>Fee.</strong> To keep using {PRODUCT_NAME} after the pilot, add a payment card in your dashboard. The fee is CA$50 a month, plus any sales tax we&rsquo;re required to charge, billed monthly in advance through our payment provider, Stripe. Nothing is charged until the pilot ends. A different price only applies if we agree it with you in writing.</li>
+          <li><strong>Cancelling.</strong> You can cancel any time from the Billing page in your dashboard. Your plan stops at the end of the month you&rsquo;ve paid for, and we don&rsquo;t refund part months.</li>
+          <li><strong>Unpaid fees.</strong> If the pilot ends without a payment card, or a payment fails and isn&rsquo;t fixed, your card keeps working for 7 more days. After that we pause adding stamps and new sign-ups until payment is sorted. Existing cards, rewards and your customer list are kept and stay yours.</li>
+          <li><strong>Price changes.</strong> We&rsquo;ll tell you by email at least 30 days before any change to the monthly fee, so you can cancel first if you don&rsquo;t want to continue.</li>
+        </ul>
       </Section>
 
       <Section title="12. Your customer list">

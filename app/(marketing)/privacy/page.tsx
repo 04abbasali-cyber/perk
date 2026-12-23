@@ -37,6 +37,7 @@ export default function PrivacyPage() {
           <li>The owner&rsquo;s email address, used to sign in with a one-time link (we don&rsquo;t store passwords).</li>
           <li>Café details: name, logo, colours, reward rules and the café&rsquo;s web address.</li>
           <li>A staff PIN used to open the scanner, and a record of stamps given and rewards redeemed.</li>
+          <li>Billing: your payment card is entered on Stripe&rsquo;s page and held by Stripe. We never see or store the card number. We keep Stripe&rsquo;s customer and subscription IDs and whether your plan is paid up.</li>
         </ul>
       </Section>
 
@@ -69,6 +70,7 @@ export default function PrivacyPage() {
           <li><strong>Web hosting</strong> (Vercel), which processes requests in the United States.</li>
           <li><strong>Email delivery</strong> (Resend), in the United States.</li>
           <li><strong>Text-message codes</strong> (Twilio), in the United States, which receives your number to send the code.</li>
+          <li><strong>Payments from cafés</strong> (Stripe), which processes the café&rsquo;s billing details, including in the United States. Cardholders&rsquo; information is never sent to Stripe.</li>
           <li><strong>Apple and Google</strong>, when you add a card to Apple Wallet or Google Wallet. The pass content passes through their systems under their own privacy policies.</li>
         </ul>
         <p>Information handled outside Canada may be accessible to courts, law enforcement and national security authorities of that country under its laws.</p>
