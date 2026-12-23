@@ -22,14 +22,16 @@ export default function PrivacyPage() {
       <Section title="2. What we collect from cardholders">
         <p>When you sign up for a café&rsquo;s card, we collect:</p>
         <ul>
-          <li><strong>Your first name and email address.</strong> Your name lets staff greet you and shows on your card; your email lets you get your card back if you lose your phone.</li>
-          <li><strong>Your mobile number, if you add it.</strong> We text you a one-time code to confirm it&rsquo;s yours. It unlocks rewards, gets your card back on a new phone, and lets staff find your card at the counter. We never send marketing texts, and the café can&rsquo;t text you through {PRODUCT_NAME}.</li>
+          <li><strong>Your first name.</strong> It shows on your card and lets staff greet you and find your card at the counter.</li>
+          <li><strong>Your mobile number, your email address, or both, whichever you give us.</strong> Once confirmed, either one unlocks rewards and gets your card back if you change or lose your phone.</li>
+          <li>For your number, we text you a one-time code to confirm it&rsquo;s yours, and staff can find your card by it. We never send marketing texts, and the café can&rsquo;t text you through {PRODUCT_NAME}.</li>
+          <li>For your email, we send a link to confirm it&rsquo;s yours. We only send offers by email if you tick the box for them.</li>
           <li><strong>Your birthday (month and day only), if you choose to give it.</strong> We never ask for the year.</li>
           <li><strong>Your consent choices:</strong> that you accepted the card terms and whether you ticked &ldquo;send me offers by email&rdquo; or turned on offers on your card, with the exact wording shown and the date and time.</li>
           <li><strong>Your card activity:</strong> a card code (for example <code>ABCD-2345</code>), each stamp, reward and redemption, when it happened, and whether it was added by staff, the owner or the system.</li>
           <li><strong>Technical information:</strong> your IP address when you sign up or scan, used briefly to block abuse, and, if you add the card to Apple Wallet, a device identifier Apple provides so we can update the pass.</li>
         </ul>
-        <p>We do <strong>not</strong> collect your phone number, your location, payment details or what you buy.</p>
+        <p>We do <strong>not</strong> collect your location, payment details or what you buy.</p>
       </Section>
 
       <Section title="3. What we collect from cafés">
